@@ -773,7 +773,7 @@ export default function App() {
         !roundEvaluation &&
         timeoutTriggeredRef.current !== timeoutKey
       ) {
-        timeoutTriggeredRef.current = timeoutKey;
+       timeoutTriggeredRef.current = timeoutKey;
 
         void (async () => {
           const { error } = await supabase.functions.invoke(
@@ -786,6 +786,19 @@ export default function App() {
           );
 
           if (error) {
+            const response = (error as any).context;
+            const status = response instanceof Response ? response.status : 0;
+
+            // Se foi diferença de relógio (409), libera para tentar no próximo segundo
+            if (status === 409) {
+              window.setTimeout(() => {
+                if (timeoutTriggeredRef.current === timeoutKey) {
+                  timeoutTriggeredRef.current = null;
+                }
+              }, 1200);
+              return;
+            }
+
             console.error('[match] Erro ao processar timeouts:', error);
             setNotice('Não foi possível processar o encerramento do tempo.');
           }
