@@ -33,6 +33,7 @@ import FriendsPanel from './components/friends/FriendsPanel';
 import VictoryScreen from './components/match/VictoryScreen';
 
 export type GameModeId = 'translation' | 'error_hunt' | 'context_reply';
+
 interface GameModeConfig {
   id: GameModeId;
   title: string;
@@ -66,7 +67,7 @@ const GAME_MODES: GameModeConfig[] = [
     description:
       'Receba frases reais em português e traduza com naturalidade para o francês ou inglês antes que o cronômetro zere.',
     roundsLabel: '5 rodadas simultâneas',
-    scoringLabel: 'Até 10 pts por rodada',
+    scoringLabel: 'Até 10 pts/rodada',
     examplePrompt: 'Nós decidimos adiar a reunião para amanhã à tarde.',
     exampleAnswer: 'Nous avons décidé de reporter la réunion à demain après-midi.',
     challengeEyebrow: 'DESAFIO DE TRADUÇÃO',
@@ -87,7 +88,7 @@ const GAME_MODES: GameModeConfig[] = [
     description:
       'A IA apresenta uma frase no idioma escolhido com erros ocultos de conjugação, concordância ou falsos cognatos. Reescreva-a sem falhas.',
     roundsLabel: '5 rodadas simultâneas',
-    scoringLabel: 'Até 10 pts por rodada',
+    scoringLabel: 'Até 10 pts/rodada',
     examplePrompt: 'Elle a allé au marché hier et a acheté des pommes rouge.',
     exampleAnswer: 'Elle est allée au marché hier et a acheté des pommes rouges.',
     challengeEyebrow: 'CAÇA-ERROS GRAMATICAL',
@@ -110,9 +111,9 @@ const GAME_MODES: GameModeConfig[] = [
     description:
       'Enfrente situações do cotidiano — entrevistas, viagens, cafés ou trabalho — respondendo à fala de um interlocutor no idioma escolhido.',
     roundsLabel: '5 rodadas simultâneas',
-    scoringLabel: 'Até 10 pts por rodada',
+    scoringLabel: 'Até 10 pts/rodada',
     examplePrompt:
-      'Cenário: Você chegou atrasado a uma reunião de equipe.\nInterlocutor: "Bonjour ! On vient juste de commencer, tout va bien ?"',
+      'Cenário: Você chegou atrasado a uma reunião.\nInterlocutor: "Bonjour ! On vient juste de commencer, tout va bien ?"',
     exampleAnswer:
       'Bonjour ! Désolé pour le retard, il y avait beaucoup de circulation. Je suis prêt.',
     challengeEyebrow: 'RESPOSTA EM CONTEXTO',
@@ -133,7 +134,7 @@ const GAME_MODES_MAP: Record<GameModeId, GameModeConfig> = {
   context_reply: GAME_MODES[2],
 };
 
-function renderModeIcon(modeId: GameModeId, size = 22) {
+function renderModeIcon(modeId: GameModeId, size = 18) {
   if (modeId === 'error_hunt') return <SearchCheck size={size} />;
   if (modeId === 'context_reply') return <MessageSquareQuote size={size} />;
   return <Globe2 size={size} />;
@@ -145,7 +146,7 @@ export function Maplle() {
       className="maplle"
       viewBox="0 0 360 360"
       role="img"
-      aria-label="Maplle, mascote do FrenchOS"
+      aria-label="Maplle, mascote do Maplle Learn"
     >
       <defs>
         <radialGradient id="orb" cx="34%" cy="24%" r="75%">
@@ -164,7 +165,6 @@ export function Maplle() {
         </linearGradient>
       </defs>
 
-      {/* Partículas de brilho */}
       <g fill="#d8c3ff">
         <path d="M42 105l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" />
         <path d="M300 55l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" />
@@ -172,7 +172,6 @@ export function Maplle() {
         <circle cx="64" cy="260" r="3" />
       </g>
 
-      {/* Braços e Capa */}
       <path
         d="M103 235Q67 242 56 213Q48 195 64 185Q79 176 88 196L111 214M258 230Q295 236 306 205Q313 187 297 178Q281 170 273 190L251 211"
         fill="none"
@@ -193,7 +192,6 @@ export function Maplle() {
         strokeWidth="5"
       />
 
-      {/* Traje */}
       <path d="M153 215l27 23 27-23 16 100h-86z" fill="#eee8f8" />
       <path
         d="M164 233l16 11 16-11-7 22 7 55h-32l7-55z"
@@ -202,7 +200,6 @@ export function Maplle() {
       <circle cx="180" cy="246" r="7" fill="#f2c66d" />
       <circle cx="180" cy="278" r="5" fill="#f2c66d" />
 
-      {/* Cabeça e Olhos */}
       <circle
         cx="180"
         cy="151"
@@ -237,7 +234,6 @@ export function Maplle() {
         strokeLinecap="round"
       />
 
-      {/* Chapéu */}
       <path
         d="M118 73Q180 48 242 73L232 93H128Z"
         fill="url(#hat)"
@@ -320,15 +316,16 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [screen, setScreen] = useState<
-    'login' | 'rooms' | 'modes' | 'lobby' | 'profile' | 'match' | 'friends'
+    'login' | 'modes' | 'rooms' | 'lobby' | 'profile' | 'match' | 'friends'
   >('login');
-  const [modesReturnScreen, setModesReturnScreen] = useState<'rooms' | 'lobby'>('rooms');
+  const [modesReturnScreen, setModesReturnScreen] = useState<'rooms' | 'lobby' | null>(null);
+  const [friendsReturnScreen, setFriendsReturnScreen] = useState<'modes' | 'rooms'>('modes');
   const [selectedGameMode, setSelectedGameMode] = useState<GameModeId>('translation');
   const activeModeConfig = GAME_MODES_MAP[selectedGameMode] ?? GAME_MODES[0];
 
   const [profileReturnScreen, setProfileReturnScreen] = useState<
-    'rooms' | 'modes' | 'lobby' | 'match'
-  >('rooms');
+    'modes' | 'rooms' | 'lobby' | 'match'
+  >('modes');
   const [profile, setProfile] = useState<{
     display_name: string;
     avatar_url: string | null;
@@ -386,7 +383,6 @@ export default function App() {
   const [userAnswer, setUserAnswer] = useState('');
   const [roundLoading, setRoundLoading] = useState(false);
   const [answerLoading, setAnswerLoading] = useState(false);
-  /* MAPLLE_AI_HINTS */
   const [hintPanelOpen, setHintPanelOpen] = useState(false);
   const [hintLoading, setHintLoading] = useState(false);
   const [hintData, setHintData] = useState<{
@@ -675,7 +671,7 @@ export default function App() {
         (answer) => answer.player_id === currentUserId
       );
 
-     if (ownAnswer) {
+      if (ownAnswer) {
         setAnswerLoading(false);
         setRoundEvaluation({
           is_correct: ownAnswer.is_correct,
@@ -690,6 +686,8 @@ export default function App() {
 
         if (ownAnswer.was_timeout) {
           setUserAnswer('');
+        } else if (ownAnswer.user_answer) {
+          setUserAnswer((prev) => prev || ownAnswer.user_answer);
         }
       }
     }
@@ -774,7 +772,7 @@ export default function App() {
         !roundEvaluation &&
         timeoutTriggeredRef.current !== timeoutKey
       ) {
-       timeoutTriggeredRef.current = timeoutKey;
+        timeoutTriggeredRef.current = timeoutKey;
 
         void (async () => {
           const { error } = await supabase.functions.invoke(
@@ -790,7 +788,6 @@ export default function App() {
             const response = (error as any).context;
             const status = response instanceof Response ? response.status : 0;
 
-            // Se foi diferença de relógio (409), libera para tentar no próximo segundo
             if (status === 409) {
               window.setTimeout(() => {
                 if (timeoutTriggeredRef.current === timeoutKey) {
@@ -853,7 +850,8 @@ export default function App() {
 
       if (membershipError) {
         console.error('Erro ao recuperar sala:', membershipError);
-        setScreen('rooms');
+        setModesReturnScreen(null);
+        setScreen('modes');
         return;
       }
 
@@ -880,7 +878,8 @@ export default function App() {
         }
       }
 
-      setScreen('rooms');
+      setModesReturnScreen(null);
+      setScreen('modes');
     }
 
     checkSession();
@@ -901,6 +900,7 @@ export default function App() {
           const user = session.user;
           setCurrentUserId(user.id);
           void loadUserProfile(user);
+          setScreen((prev) => (prev === 'login' ? 'modes' : prev));
         }, 0);
 
         return;
@@ -917,6 +917,7 @@ export default function App() {
         setIsReady(false);
         setRoomStatus('waiting');
         setSelectedGameMode('translation');
+        setModesReturnScreen(null);
 
         setProfile({
           display_name: 'Jogador',
@@ -1008,7 +1009,8 @@ export default function App() {
         if (error) throw error;
 
         if (data.session) {
-          setScreen('rooms');
+          setModesReturnScreen(null);
+          setScreen('modes');
           setNotice('');
         } else {
           setNotice(
@@ -1023,7 +1025,8 @@ export default function App() {
 
         if (error) throw error;
 
-        setScreen('rooms');
+        setModesReturnScreen(null);
+        setScreen('modes');
         setNotice('');
       }
     } catch (error) {
@@ -1371,6 +1374,7 @@ export default function App() {
         });
         if (error) throw error;
         await refreshLobby(activeRoomId);
+        setModesReturnScreen(null);
         setScreen('lobby');
       } catch (error) {
         setNotice(
@@ -1569,7 +1573,8 @@ export default function App() {
       setMembers([]);
       setIsReady(false);
       setRoomStatus('waiting');
-      setScreen('rooms');
+      setModesReturnScreen(null);
+      setScreen('modes');
       setNotice('');
     } catch (error) {
       setNotice(
@@ -1662,12 +1667,23 @@ export default function App() {
 
       {/* Topbar */}
       <header className="topbar">
-        <a className="brand" href="#">
+        <a
+          className="brand"
+          href="#"
+          onClick={(e) => {
+            e.preventDefault();
+            if (currentUserId && screen !== 'match') {
+              setModesReturnScreen(null);
+              setNotice('');
+              setScreen('modes');
+            }
+          }}
+        >
           <span className="brand-mark">
             <Globe2 size={19} />
           </span>
           <span>
-            French<span className="brand-accent">OS</span>
+            Maplle<span className="brand-accent">LR</span>
           </span>
         </a>
         {currentUserId && screen !== 'login' && (
@@ -1707,9 +1723,9 @@ export default function App() {
                         ? 'match'
                         : screen === 'lobby'
                           ? 'lobby'
-                          : screen === 'modes'
-                            ? 'modes'
-                            : 'rooms'
+                          : screen === 'rooms'
+                            ? 'rooms'
+                            : 'modes'
                     );
 
                     setScreen('profile');
@@ -1950,6 +1966,158 @@ export default function App() {
         </section>
       )}
 
+      {screen === 'modes' && (
+        <section className="workspace modes-workspace">
+          <header className="modes-compact-header">
+            <div className="modes-compact-title">
+              {modesReturnScreen && (
+                <button
+                  type="button"
+                  className="back-link modes-back-link"
+                  onClick={() => {
+                    const target = modesReturnScreen;
+                    setModesReturnScreen(null);
+                    setNotice('');
+                    setScreen(target);
+                  }}
+                >
+                  <ArrowLeft size={15} />
+                  {modesReturnScreen === 'lobby'
+                    ? 'Voltar para a sala'
+                    : 'Voltar para Central de Partidas'}
+                </button>
+              )}
+
+              <div className="eyebrow">
+                <Layers size={14} />
+                MODOS DE JOGO • MAPLLE LEARN
+              </div>
+
+              <h1>
+                Escolha seu <span>desafio.</span>
+              </h1>
+            </div>
+
+            {modesReturnScreen !== 'lobby' && (
+              <div className="modes-header-actions">
+                <button
+                  type="button"
+                  className="modes-nav-button"
+                  onClick={() => {
+                    setNotice('');
+                    setScreen('rooms');
+                  }}
+                >
+                  <DoorOpen size={16} />
+                  Entrar / Criar sala
+                </button>
+
+                <button
+                  type="button"
+                  className="friends-open-button"
+                  onClick={() => {
+                    setFriendsReturnScreen('modes');
+                    setScreen('friends');
+                  }}
+                >
+                  <Users size={16} />
+                  Meus amigos
+                </button>
+              </div>
+            )}
+          </header>
+
+          {notice && (
+            <div className="notice modes-notice" role="status">
+              {notice}
+            </div>
+          )}
+
+          <div className="modes-grid">
+            {GAME_MODES.map((gameMode) => {
+              const isSelected = selectedGameMode === gameMode.id;
+
+              return (
+                <article
+                  key={gameMode.id}
+                  className={`mode-card is-${gameMode.accent} ${
+                    isSelected ? 'is-selected' : ''
+                  }`}
+                  onClick={() => setSelectedGameMode(gameMode.id)}
+                >
+                  <div className="mode-card-banner">
+                    <img
+                      src={gameMode.imageUrl}
+                      alt={gameMode.title}
+                      loading="lazy"
+                    />
+                    <div className="mode-card-banner-fade" />
+
+                    <span className={`mode-badge is-${gameMode.accent}`}>
+                      {gameMode.badge}
+                    </span>
+
+                    <div className={`mode-card-icon is-${gameMode.accent}`}>
+                      {renderModeIcon(gameMode.id, 18)}
+                    </div>
+                  </div>
+
+                  <div className="mode-card-body">
+                    <h2>{gameMode.title}</h2>
+                    <p className="mode-tagline">{gameMode.tagline}</p>
+                    <p className="mode-description">{gameMode.description}</p>
+
+                    <div className="mode-example">
+                      <span>EXEMPLO DE RODADA</span>
+                      <p className="mode-example-prompt">
+                        {gameMode.examplePrompt}
+                      </p>
+                      <small>
+                        <strong>Resposta:</strong> {gameMode.exampleAnswer}
+                      </small>
+                    </div>
+
+                    <div className="mode-specs-inline">
+                      <span>
+                        <Clock size={13} /> {gameMode.roundsLabel}
+                      </span>
+                      <span>•</span>
+                      <span>
+                        <Sparkles size={13} /> {gameMode.scoringLabel}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      className={`submit-button mode-select-button ${
+                        gameMode.accent === 'gold'
+                          ? 'secondary-submit'
+                          : gameMode.accent === 'green'
+                            ? 'green-submit'
+                            : ''
+                      }`}
+                      disabled={loading}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleSelectModeFromScreen(gameMode.id);
+                      }}
+                    >
+                      {isSelected ? <CheckCircle2 size={16} /> : null}
+                      {loading && isSelected
+                        ? 'Preparando...'
+                        : modesReturnScreen === 'lobby'
+                          ? 'Aplicar modo na sala'
+                          : 'Jogar este modo'}
+                      <ArrowRight size={16} />
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {screen === 'profile' && (
         <section className="workspace profile-workspace">
           <button
@@ -1964,9 +2132,9 @@ export default function App() {
               ? 'Voltar à partida'
               : profileReturnScreen === 'lobby'
                 ? 'Voltar à sala'
-                : profileReturnScreen === 'modes'
-                  ? 'Voltar aos modos'
-                  : 'Voltar às salas'}
+                : profileReturnScreen === 'rooms'
+                  ? 'Voltar às salas'
+                  : 'Voltar aos modos'}
           </button>
 
           <div className="profile-card">
@@ -2065,7 +2233,17 @@ export default function App() {
                 Sair da sala
               </button>
             ) : (
-              <span />
+              <button
+                className="back-link"
+                onClick={() => {
+                  setModesReturnScreen(null);
+                  setNotice('');
+                  setScreen('modes');
+                }}
+              >
+                <ArrowLeft size={16} />
+                Voltar aos modos
+              </button>
             )}
 
             <div className="rooms-toolbar-actions">
@@ -2085,7 +2263,10 @@ export default function App() {
               <button
                 type="button"
                 className="friends-open-button"
-                onClick={() => setScreen('friends')}
+                onClick={() => {
+                  setFriendsReturnScreen('rooms');
+                  setScreen('friends');
+                }}
               >
                 <Users size={17} />
                 Meus amigos
@@ -2210,133 +2391,10 @@ export default function App() {
         </section>
       )}
 
-      {screen === 'modes' && (
-        <section className="workspace modes-workspace">
-          <button
-            type="button"
-            className="back-link"
-            onClick={() => {
-              setNotice('');
-              setScreen(modesReturnScreen);
-            }}
-          >
-            <ArrowLeft size={16} />
-            {modesReturnScreen === 'lobby'
-              ? 'Voltar para a sala'
-              : 'Voltar para Central de Partidas'}
-          </button>
-
-          <div className="workspace-heading modes-heading">
-            <div className="eyebrow">
-              <Layers size={15} />
-              MODOS DE JOGO • FRENCHOS
-            </div>
-
-            <h1>
-              Escolha seu <span>desafio.</span>
-            </h1>
-
-            <p className="intro-copy">
-              Todos os modos funcionam em francês ou inglês, com 5 rodadas
-              simultâneas, cronômetro sincronizado e tutor por IA da Maplle.
-            </p>
-          </div>
-
-          {notice && (
-            <div className="notice" role="status">
-              {notice}
-            </div>
-          )}
-
-          <div className="modes-grid">
-            {GAME_MODES.map((gameMode) => {
-              const isSelected = selectedGameMode === gameMode.id;
-
-              return (
-                <article
-                  key={gameMode.id}
-                  className={`mode-card is-${gameMode.accent} ${
-                    isSelected ? 'is-selected' : ''
-                  }`}
-                  onClick={() => setSelectedGameMode(gameMode.id)}
-                >
-                  <div className="mode-card-banner">
-                    <img
-                      src={gameMode.imageUrl}
-                      alt={gameMode.title}
-                      loading="lazy"
-                    />
-                    <div className="mode-card-banner-fade" />
-
-                    <span className={`mode-badge is-${gameMode.accent}`}>
-                      {gameMode.badge}
-                    </span>
-
-                    <div className={`mode-card-icon is-${gameMode.accent}`}>
-                      {renderModeIcon(gameMode.id, 21)}
-                    </div>
-                  </div>
-
-                  <div className="mode-card-body">
-                    <h2>{gameMode.title}</h2>
-                    <p className="mode-tagline">{gameMode.tagline}</p>
-                    <p className="mode-description">{gameMode.description}</p>
-
-                    <div className="mode-example">
-                      <span>EXEMPLO DE RODADA</span>
-                      <p className="mode-example-prompt">
-                        {gameMode.examplePrompt}
-                      </p>
-                      <small>
-                        <strong>Resposta esperada:</strong>{' '}
-                        {gameMode.exampleAnswer}
-                      </small>
-                    </div>
-
-                    <div className="mode-specs">
-                      <span>
-                        <Clock size={14} /> {gameMode.roundsLabel}
-                      </span>
-                      <span>
-                        <Sparkles size={14} /> {gameMode.scoringLabel}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      className={`submit-button mode-select-button ${
-                        gameMode.accent === 'gold'
-                          ? 'secondary-submit'
-                          : gameMode.accent === 'green'
-                            ? 'green-submit'
-                            : ''
-                      }`}
-                      disabled={loading}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void handleSelectModeFromScreen(gameMode.id);
-                      }}
-                    >
-                      {isSelected ? <CheckCircle2 size={18} /> : null}
-                      {loading && isSelected
-                        ? 'Preparando...'
-                        : modesReturnScreen === 'lobby'
-                          ? 'Aplicar modo na sala'
-                          : 'Jogar este modo'}
-                      <ArrowRight size={18} />
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
       {screen === 'friends' && (
         <FriendsPanel
           currentUserId={currentUserId}
-          onBack={() => setScreen('rooms')}
+          onBack={() => setScreen(friendsReturnScreen)}
         />
       )}
 
