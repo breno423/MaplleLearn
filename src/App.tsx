@@ -26,8 +26,11 @@ import {
   SearchCheck,
   MessageSquareQuote,
   CheckCircle2,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
+import { soundEffects } from './lib/sound';
 import './App.css';
 import FriendsPanel from './components/friends/FriendsPanel';
 import VictoryScreen from './components/match/VictoryScreen';
@@ -307,6 +310,7 @@ function RoundTimer({
 }
 
 export default function App() {
+  const [isMuted, setIsMuted] = useState(() => soundEffects.isMuted());
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -369,6 +373,7 @@ export default function App() {
   const [roundNumber, setRoundNumber] = useState(0);
   const timeoutTriggeredRef = useRef<string | null>(null);
   const ignoredRoundRef = useRef<number | null>(null);
+  const playedEvaluationRef = useRef<string | null>(null);
   const [originalText, setOriginalText] = useState('');
   const [currentRound, setCurrentRound] = useState(0);
   const timerTotalRef = useRef<{ key: string | null; total: number }>({
@@ -405,6 +410,23 @@ export default function App() {
   } | null>(null);
 
   const [matchFinished, setMatchFinished] = useState(false);
+
+  // Toca o efeito correspondente quando o resultado da rodada aparece
+  useEffect(() => {
+    if (!roundEvaluation) return;
+
+    const evalKey = `${activeMatchId}:${currentRound}:${roundEvaluation.score}:${roundEvaluation.was_timeout}`;
+    if (playedEvaluationRef.current === evalKey) return;
+    playedEvaluationRef.current = evalKey;
+
+    if (roundEvaluation.was_timeout) {
+      soundEffects.play('roundTimeout');
+    } else if (roundEvaluation.is_correct) {
+      soundEffects.play('roundWin');
+    } else {
+      soundEffects.play('roundNeutral');
+    }
+  }, [roundEvaluation, activeMatchId, currentRound]);
 
   async function loadUserProfile(user: {
     id: string;
@@ -960,6 +982,7 @@ export default function App() {
 
   async function continueAfterEvaluation() {
     if (roundLoading || matchFinished) return;
+    soundEffects.play('click');
     ignoredRoundRef.current = currentRound;
     await generateRound();
   }
@@ -971,27 +994,32 @@ export default function App() {
     const normalizedEmail = email.trim().toLowerCase();
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      soundEffects.play('error');
       setNotice('Digite um e-mail válido para continuar.');
       return;
     }
 
     if (password.length < 6) {
+      soundEffects.play('error');
       setNotice('Sua senha precisa ter pelo menos 6 caracteres.');
       return;
     }
 
     if (mode === 'signup') {
       if (!name.trim()) {
+        soundEffects.play('error');
         setNotice('Digite seu nome para continuar.');
         return;
       }
 
       if (password !== confirmPassword) {
+        soundEffects.play('error');
         setNotice('As senhas não coincidem.');
         return;
       }
     }
 
+    soundEffects.play('click');
     setLoading(true);
 
     try {
@@ -1008,6 +1036,7 @@ export default function App() {
 
         if (error) throw error;
 
+        soundEffects.play('success');
         if (data.session) {
           setModesReturnScreen(null);
           setScreen('modes');
@@ -1025,11 +1054,13 @@ export default function App() {
 
         if (error) throw error;
 
+        soundEffects.play('success');
         setModesReturnScreen(null);
         setScreen('modes');
         setNotice('');
       }
     } catch (error) {
+      soundEffects.play('error');
       const message =
         error instanceof Error ? error.message : 'Ocorreu um erro na autenticação.';
       setNotice(message);
@@ -1063,6 +1094,7 @@ export default function App() {
   async function generateRound() {
     if (!activeMatchId || roundLoading || matchFinished) return;
 
+    soundEffects.play('submit');
     setRoundLoading(true);
     setNotice('');
     setRoundCompleted(false);
@@ -1107,6 +1139,7 @@ export default function App() {
       setRoundReady(Boolean(data.round_ready));
       setResponseDeadlineAt(data.response_deadline_at ?? null);
     } catch (error) {
+      soundEffects.play('error');
       console.error('Erro ao gerar rodada:', error);
       setNotice(
         error instanceof Error
@@ -1129,6 +1162,7 @@ export default function App() {
       return;
     }
 
+    soundEffects.play('submit');
     setAnswerLoading(true);
     setNotice('');
 
@@ -1163,6 +1197,7 @@ export default function App() {
       setRoundCompleted(Boolean(data.round_completed));
       setMatchFinished(Boolean(data.match_finished));
     } catch (error) {
+      soundEffects.play('error');
       console.error('Erro ao enviar resposta:', error);
       setNotice(
         error instanceof Error
@@ -1189,6 +1224,7 @@ export default function App() {
       return;
     }
 
+    soundEffects.play('click');
     setHintLoading(true);
     setNotice('');
     try {
@@ -1206,6 +1242,7 @@ export default function App() {
       if (!data?.success || !data.hint_text || !data.penalty_points) {
         throw new Error('Resposta de dica inválida.');
       }
+      soundEffects.play('hint');
       setHintData({
         level: data.level,
         penalty_points: data.penalty_points,
@@ -1213,6 +1250,7 @@ export default function App() {
       });
       setHintPanelOpen(false);
     } catch (error) {
+      soundEffects.play('error');
       setNotice(error instanceof Error ? error.message : 'Erro ao solicitar dica.');
     } finally {
       setHintLoading(false);
@@ -1225,11 +1263,13 @@ export default function App() {
     const trimmedName = profileName.trim();
 
     if (!trimmedName) {
+      soundEffects.play('error');
       setProfileNotice('Digite um nome para continuar.');
       return;
     }
 
     if (trimmedName.length > 30) {
+      soundEffects.play('error');
       setProfileNotice('O nome deve ter no máximo 30 caracteres.');
       return;
     }
@@ -1237,6 +1277,7 @@ export default function App() {
     const normalizedUsername = profileUsername.trim().toLowerCase();
 
     if (!/^[a-zA-Z0-9_]{3,20}$/.test(normalizedUsername)) {
+      soundEffects.play('error');
       setProfileNotice(
         'O username deve ter entre 3 e 20 caracteres, usando apenas letras, números e _.'
       );
@@ -1244,15 +1285,18 @@ export default function App() {
     }
 
     if (profileFile && !profileFile.type.startsWith('image/')) {
+      soundEffects.play('error');
       setProfileNotice('Selecione um arquivo de imagem válido.');
       return;
     }
 
     if (profileFile && profileFile.size > 5 * 1024 * 1024) {
+      soundEffects.play('error');
       setProfileNotice('A imagem deve ter no máximo 5 MB.');
       return;
     }
 
+    soundEffects.play('click');
     setProfileSaving(true);
     setProfileNotice('');
 
@@ -1296,9 +1340,11 @@ export default function App() {
         username: normalizedUsername,
       });
 
+      soundEffects.play('success');
       setProfileFile(null);
       setProfileNotice('Perfil atualizado com sucesso!');
     } catch (error) {
+      soundEffects.play('error');
       if (error instanceof Error && error.message.includes('23505')) {
         setProfileNotice('Esse username já está sendo utilizado.');
       } else if (
@@ -1319,8 +1365,10 @@ export default function App() {
   }
 
   async function handleSignOut() {
+    soundEffects.play('click');
     const { error } = await supabase.auth.signOut();
     if (error) {
+      soundEffects.play('error');
       setNotice('Não foi possível sair da conta.');
     }
   }
@@ -1339,6 +1387,7 @@ export default function App() {
 
       const room = data as { room_id: string; code: string; game_mode?: GameModeId };
 
+      soundEffects.play('createRoom');
       setActiveRoomId(room.room_id);
       setActiveCode(room.code);
       setSelectedGameMode(room.game_mode ?? modeToUse);
@@ -1350,6 +1399,7 @@ export default function App() {
       setScreen('lobby');
       await refreshLobby(room.room_id);
     } catch (error) {
+      soundEffects.play('error');
       console.error('Erro ao criar sala:', error);
       setNotice(
         error instanceof Error
@@ -1362,6 +1412,7 @@ export default function App() {
   }
 
   async function handleSelectModeFromScreen(chosenMode: GameModeId) {
+    soundEffects.play('selectMode');
     setSelectedGameMode(chosenMode);
     setNotice('');
 
@@ -1377,6 +1428,7 @@ export default function App() {
         setModesReturnScreen(null);
         setScreen('lobby');
       } catch (error) {
+        soundEffects.play('error');
         setNotice(
           error instanceof Error
             ? error.message
@@ -1397,6 +1449,7 @@ export default function App() {
     const code = roomCode.trim().toUpperCase();
 
     if (!/^FR-[A-Z0-9]{4}$/.test(code)) {
+      soundEffects.play('error');
       setNotice('Digite um código válido. Exemplo: FR-8K29');
       return;
     }
@@ -1413,6 +1466,7 @@ export default function App() {
 
       const room = data as { room_id: string; code: string };
 
+      soundEffects.play('joinRoom');
       setActiveRoomId(room.room_id);
       setActiveCode(room.code);
       setIsReady(false);
@@ -1422,6 +1476,7 @@ export default function App() {
 
       await refreshLobby(room.room_id);
     } catch (error) {
+      soundEffects.play('error');
       setNotice(
         error instanceof Error ? error.message : 'Não foi possível entrar na sala.'
       );
@@ -1506,12 +1561,16 @@ export default function App() {
   async function toggleReady() {
     if (!activeRoomId) return;
 
+    const nextReady = !isReady;
+    soundEffects.play(nextReady ? 'ready' : 'click');
+
     const { error } = await supabase.rpc('set_room_ready', {
       p_room_id: activeRoomId,
-      p_is_ready: !isReady,
+      p_is_ready: nextReady,
     });
 
     if (error) {
+      soundEffects.play('error');
       console.error('Erro ao definir pronto:', error.message);
       setNotice(error.message);
       return;
@@ -1537,6 +1596,7 @@ export default function App() {
         throw new Error('A partida foi iniciada, mas não recebemos seu ID.');
       }
 
+      soundEffects.play('matchStart');
       setActiveMatchId(data.match_id);
       if (data.game_mode && data.game_mode in GAME_MODES_MAP) {
         setSelectedGameMode(data.game_mode as GameModeId);
@@ -1544,6 +1604,7 @@ export default function App() {
       setRoomStatus('playing');
       setScreen('match');
     } catch (error) {
+      soundEffects.play('error');
       console.error('Erro ao iniciar partida:', error);
       setNotice(
         error instanceof Error
@@ -1558,6 +1619,7 @@ export default function App() {
   async function leaveRoom() {
     if (!activeRoomId) return;
 
+    soundEffects.play('click');
     setLoading(true);
 
     try {
@@ -1577,6 +1639,7 @@ export default function App() {
       setScreen('modes');
       setNotice('');
     } catch (error) {
+      soundEffects.play('error');
       setNotice(
         error instanceof Error ? error.message : 'Não foi possível sair da sala.'
       );
@@ -1588,6 +1651,7 @@ export default function App() {
   async function chooseMatchLanguage(language: 'fr' | 'en') {
     if (!activeMatchId || languageLoading) return;
 
+    soundEffects.play('selectLanguage');
     setLanguageLoading(true);
     setNotice('');
 
@@ -1605,6 +1669,7 @@ export default function App() {
       setMatchLanguage(language);
       setLanguagesReady(Boolean(data?.both_selected));
     } catch (error) {
+      soundEffects.play('error');
       console.error('Erro ao escolher idioma:', error);
       setNotice(
         error instanceof Error
@@ -1619,14 +1684,17 @@ export default function App() {
   async function copyRoomCode() {
     try {
       await navigator.clipboard.writeText(activeCode);
+      soundEffects.play('success');
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
+      soundEffects.play('error');
       setNotice('Não foi possível copiar o código.');
     }
   }
 
   async function handleOAuthLogin(provider: 'google' | 'github') {
+    soundEffects.play('click');
     setNotice('');
     setLoading(true);
 
@@ -1650,6 +1718,7 @@ export default function App() {
         throw error;
       }
     } catch (error) {
+      soundEffects.play('error');
       const message =
         error instanceof Error
           ? error.message
@@ -1673,6 +1742,7 @@ export default function App() {
           onClick={(e) => {
             e.preventDefault();
             if (currentUserId && screen !== 'match') {
+              soundEffects.play('click');
               setModesReturnScreen(null);
               setNotice('');
               setScreen('modes');
@@ -1686,69 +1756,86 @@ export default function App() {
             Maplle<span className="brand-accent">LR</span>
           </span>
         </a>
-        {currentUserId && screen !== 'login' && (
-          <div className="profile-menu-container">
-            <button
-              className="profile-trigger"
-              onClick={() => setProfileMenuOpen(!profileMenuOpen)}
-              type="button"
-            >
-              {profile.avatar_url ? (
-                <img src={profile.avatar_url} alt="Foto de perfil" />
-              ) : (
-                <UserRound size={20} />
-              )}
 
-              <span>{profile.display_name || 'Jogador'}</span>
-              <ChevronDown size={16} />
-            </button>
+        <div className="topbar-actions">
+          <button
+            type="button"
+            className="sound-toggle-button"
+            onClick={() => setIsMuted(soundEffects.toggleMute())}
+            aria-label={isMuted ? 'Ativar sons do site' : 'Silenciar sons do site'}
+            title={isMuted ? 'Ativar sons' : 'Silenciar sons'}
+          >
+            {isMuted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+          </button>
 
-            {profileMenuOpen && (
-              <div className="profile-dropdown">
-                <div className="profile-dropdown-info">
-                  <strong>{profile.display_name || 'Jogador'}</strong>
-                  <span>Minha conta</span>
+          {currentUserId && screen !== 'login' && (
+            <div className="profile-menu-container">
+              <button
+                className="profile-trigger"
+                onClick={() => {
+                  soundEffects.play('openProfile');
+                  setProfileMenuOpen(!profileMenuOpen);
+                }}
+                type="button"
+              >
+                {profile.avatar_url ? (
+                  <img src={profile.avatar_url} alt="Foto de perfil" />
+                ) : (
+                  <UserRound size={20} />
+                )}
+
+                <span>{profile.display_name || 'Jogador'}</span>
+                <ChevronDown size={16} />
+              </button>
+
+              {profileMenuOpen && (
+                <div className="profile-dropdown">
+                  <div className="profile-dropdown-info">
+                    <strong>{profile.display_name || 'Jogador'}</strong>
+                    <span>Minha conta</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEffects.play('openProfile');
+                      setProfileName(profile.display_name);
+                      setProfileFile(null);
+                      setProfileNotice('');
+                      setProfileMenuOpen(false);
+
+                      setProfileReturnScreen(
+                        screen === 'match'
+                          ? 'match'
+                          : screen === 'lobby'
+                            ? 'lobby'
+                            : screen === 'rooms'
+                              ? 'rooms'
+                              : 'modes'
+                      );
+
+                      setScreen('profile');
+                    }}
+                  >
+                    <UserRound size={17} />
+                    Meu perfil
+                  </button>
+
+                  <button type="button" onClick={handleSignOut}>
+                    <LogOut size={17} />
+                    Sair da conta
+                  </button>
                 </div>
+              )}
+            </div>
+          )}
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProfileName(profile.display_name);
-                    setProfileFile(null);
-                    setProfileNotice('');
-                    setProfileMenuOpen(false);
-
-                    setProfileReturnScreen(
-                      screen === 'match'
-                        ? 'match'
-                        : screen === 'lobby'
-                          ? 'lobby'
-                          : screen === 'rooms'
-                            ? 'rooms'
-                            : 'modes'
-                    );
-
-                    setScreen('profile');
-                  }}
-                >
-                  <UserRound size={17} />
-                  Meu perfil
-                </button>
-
-                <button type="button" onClick={handleSignOut}>
-                  <LogOut size={17} />
-                  Sair da conta
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {screen === 'login' && (
-          <div className="topbar-note">
-            <i /> SUA PRÓXIMA FASE COMEÇA AQUI
-          </div>
-        )}
+          {screen === 'login' && (
+            <div className="topbar-note">
+              <i /> SUA PRÓXIMA FASE COMEÇA AQUI
+            </div>
+          )}
+        </div>
       </header>
 
       {/* Seção Principal */}
@@ -1868,11 +1955,12 @@ export default function App() {
                   <button
                     type="button"
                     className="forgot"
-                    onClick={() =>
+                    onClick={() => {
+                      soundEffects.play('click');
                       setNotice(
                         'A recuperação de senha será adicionada junto ao backend.'
-                      )
-                    }
+                      );
+                    }}
                   >
                     Esqueceu a senha?
                   </button>
@@ -1891,7 +1979,10 @@ export default function App() {
                     className="eye-button"
                     type="button"
                     aria-label="Mostrar ou ocultar senha"
-                    onClick={() => setShowPassword(!showPassword)}
+                    onClick={() => {
+                      soundEffects.play('click');
+                      setShowPassword(!showPassword);
+                    }}
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
@@ -1941,6 +2032,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => {
+                    soundEffects.play('click');
                     setMode(mode === 'login' ? 'signup' : 'login');
                     setNotice('');
                     setName('');
@@ -1975,6 +2067,7 @@ export default function App() {
                   type="button"
                   className="back-link modes-back-link"
                   onClick={() => {
+                    soundEffects.play('click');
                     const target = modesReturnScreen;
                     setModesReturnScreen(null);
                     setNotice('');
@@ -2004,6 +2097,7 @@ export default function App() {
                   type="button"
                   className="modes-nav-button"
                   onClick={() => {
+                    soundEffects.play('click');
                     setNotice('');
                     setScreen('rooms');
                   }}
@@ -2016,6 +2110,7 @@ export default function App() {
                   type="button"
                   className="friends-open-button"
                   onClick={() => {
+                    soundEffects.play('click');
                     setFriendsReturnScreen('modes');
                     setScreen('friends');
                   }}
@@ -2043,7 +2138,13 @@ export default function App() {
                   className={`mode-card is-${gameMode.accent} ${
                     isSelected ? 'is-selected' : ''
                   }`}
-                  onClick={() => setSelectedGameMode(gameMode.id)}
+                  onMouseEnter={() => soundEffects.play('hover')}
+                  onClick={() => {
+                    if (selectedGameMode !== gameMode.id) {
+                      soundEffects.play('selectMode');
+                      setSelectedGameMode(gameMode.id);
+                    }
+                  }}
                 >
                   <div className="mode-card-banner">
                     <img
@@ -2123,6 +2224,7 @@ export default function App() {
           <button
             className="back-link"
             onClick={() => {
+              soundEffects.play('click');
               setScreen(profileReturnScreen);
               setProfileNotice('');
             }}
@@ -2163,7 +2265,10 @@ export default function App() {
                 <UserRound size={48} />
               )}
 
-              <label className="avatar-upload-button">
+              <label
+                className="avatar-upload-button"
+                onClick={() => soundEffects.play('click')}
+              >
                 <Camera size={17} />
                 Alterar foto
                 <input
@@ -2236,6 +2341,7 @@ export default function App() {
               <button
                 className="back-link"
                 onClick={() => {
+                  soundEffects.play('click');
                   setModesReturnScreen(null);
                   setNotice('');
                   setScreen('modes');
@@ -2251,6 +2357,7 @@ export default function App() {
                 type="button"
                 className="modes-open-button"
                 onClick={() => {
+                  soundEffects.play('click');
                   setModesReturnScreen('rooms');
                   setNotice('');
                   setScreen('modes');
@@ -2264,6 +2371,7 @@ export default function App() {
                 type="button"
                 className="friends-open-button"
                 onClick={() => {
+                  soundEffects.play('click');
                   setFriendsReturnScreen('rooms');
                   setScreen('friends');
                 }}
@@ -2320,6 +2428,7 @@ export default function App() {
                   type="button"
                   className="change-mode-link"
                   onClick={() => {
+                    soundEffects.play('click');
                     setModesReturnScreen('rooms');
                     setNotice('');
                     setScreen('modes');
@@ -2394,7 +2503,10 @@ export default function App() {
       {screen === 'friends' && (
         <FriendsPanel
           currentUserId={currentUserId}
-          onBack={() => setScreen(friendsReturnScreen)}
+          onBack={() => {
+            soundEffects.play('click');
+            setScreen(friendsReturnScreen);
+          }}
         />
       )}
 
@@ -2530,6 +2642,7 @@ export default function App() {
                     type="button"
                     className="lobby-change-mode"
                     onClick={() => {
+                      soundEffects.play('click');
                       setModesReturnScreen('lobby');
                       setScreen('modes');
                     }}
@@ -2809,7 +2922,10 @@ export default function App() {
                             type="button"
                             className="hint-trigger"
                             aria-expanded={hintPanelOpen}
-                            onClick={() => setHintPanelOpen((open) => !open)}
+                            onClick={() => {
+                              soundEffects.play('click');
+                              setHintPanelOpen((open) => !open);
+                            }}
                             disabled={
                               hintLoading ||
                               answerLoading ||

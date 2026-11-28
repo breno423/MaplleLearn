@@ -2769,3 +2769,33 @@ footer {
     align-items: flex-start;
   }
 }
+
+/* =====================================================
+   BOTÃO DE SOM NO TOPO
+===================================================== */
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sound-toggle-button {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: rgba(56, 41, 74, 0.8);
+  color: var(--lilac);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.2s var(--ease);
+}
+
+.sound-toggle-button:hover {
+  background: #49345f;
+  border-color: var(--violet);
+  color: #fff;
+  transform: translateY(-1px);
+}
