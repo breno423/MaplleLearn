@@ -2326,4 +2326,13 @@ footer {
   align-items: center;
   gap: 9px;
   padding: 10px 15px;
-  border:
+  border: 1px solid rgba(199, 171, 246, .5);
+  border-radius: 12px;
+  background: rgba(167, 139, 250, .13);
+  color: #f3eaff;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .18s, border-color .18s;
+}
