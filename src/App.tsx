@@ -675,7 +675,8 @@ export default function App() {
         (answer) => answer.player_id === currentUserId
       );
 
-      if (ownAnswer) {
+     if (ownAnswer) {
+        setAnswerLoading(false);
         setRoundEvaluation({
           is_correct: ownAnswer.is_correct,
           score: ownAnswer.score,
