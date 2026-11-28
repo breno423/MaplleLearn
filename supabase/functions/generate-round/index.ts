@@ -1,15 +1,12 @@
-
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
+
+type GameMode = "translation" | "error_hunt" | "context_reply";
 
 export default {
   fetch: withSupabase({ auth: "user" }, async (req, ctx) => {
     try {
-      console.log("[generate-round] Iniciando execução");
-
       if (req.method !== "POST") {
-        console.error("[generate-round] Método não permitido:", req.method);
-
         return Response.json(
           { error: "Método não permitido." },
           { status: 405 }
@@ -19,28 +16,20 @@ export default {
       const userId = ctx.userClaims?.id;
 
       if (!userId) {
-        console.error("[generate-round] Usuário não autenticado");
-
         return Response.json(
           { error: "Usuário não autenticado." },
           { status: 401 }
         );
       }
 
-      console.log("[generate-round] Usuário autenticado:", userId);
-
       const { match_id } = await req.json();
 
       if (!match_id || typeof match_id !== "string") {
-        console.error("[generate-round] ID da partida inválido:", match_id);
-
         return Response.json(
           { error: "ID da partida inválido." },
           { status: 400 }
         );
       }
-
-      console.log("[generate-round] Consultando partida:", match_id);
 
       const { data: match, error } = await ctx.supabase
         .from("matches")
@@ -50,6 +39,7 @@ export default {
           player_two_id,
           player_one_language,
           player_two_language,
+          game_mode,
           current_round,
           current_difficulty,
           status
@@ -59,7 +49,6 @@ export default {
 
       if (error) {
         console.error("[generate-round] Erro ao consultar partida:", error);
-
         return Response.json(
           { error: "Não foi possível consultar a partida." },
           { status: 500 }
@@ -67,27 +56,16 @@ export default {
       }
 
       if (!match) {
-        console.error("[generate-round] Partida não encontrada");
-
         return Response.json(
           { error: "Partida não encontrada." },
           { status: 404 }
         );
       }
 
-      console.log("[generate-round] Partida encontrada:", {
-        id: match.id,
-        status: match.status,
-        current_round: match.current_round,
-        current_difficulty: match.current_difficulty,
-      });
-
       if (
         match.player_one_id !== userId &&
         match.player_two_id !== userId
       ) {
-        console.error("[generate-round] Usuário não participa da partida");
-
         return Response.json(
           { error: "Você não participa desta partida." },
           { status: 403 }
@@ -95,8 +73,6 @@ export default {
       }
 
       if (match.status !== "in_progress") {
-        console.error("[generate-round] Partida não está em andamento");
-
         return Response.json(
           { error: "Esta partida não está em andamento." },
           { status: 400 }
@@ -106,7 +82,6 @@ export default {
       const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
 
       if (!geminiApiKey) {
-        console.error("[generate-round] GEMINI_API_KEY não configurada");
         throw new Error("GEMINI_API_KEY não configurada.");
       }
 
@@ -116,8 +91,6 @@ export default {
           : match.player_two_language;
 
       if (!targetLanguage) {
-        console.error("[generate-round] Idioma não selecionado");
-
         return Response.json(
           { error: "Você ainda não escolheu seu idioma." },
           { status: 400 }
@@ -128,39 +101,21 @@ export default {
         targetLanguage === "fr" ? "francês" : "inglês";
 
       const difficulty = match.current_difficulty;
+      const gameMode: GameMode =
+        match.game_mode === "error_hunt" || match.game_mode === "context_reply"
+          ? match.game_mode
+          : "translation";
 
-      console.log("[generate-round] Configurações da rodada:", {
-        targetLanguage,
-        difficulty,
-      });
-
-      console.log("[generate-round] Consultando histórico");
-
-      const {
-        data: previousRounds,
-        error: historyError,
-      } = await ctx.supabase
+      const { data: previousRounds } = await ctx.supabase
         .from("match_rounds")
         .select("original_text")
         .eq("match_id", match_id)
         .order("round_number", { ascending: false })
         .limit(8);
 
-      if (historyError) {
-        console.error(
-          "[generate-round] Erro ao consultar histórico:",
-          historyError
-        );
-      }
-
       const recentPhrases = (previousRounds ?? [])
         .map((round) => round.original_text)
         .filter(Boolean);
-
-      console.log("[generate-round] Histórico recuperado:", {
-        quantidade: recentPhrases.length,
-        erro: historyError?.message ?? null,
-      });
 
       const topics = [
         "tecnologia, inteligência artificial e inovação",
@@ -186,30 +141,90 @@ export default {
       const difficultyInstructions = {
         beginner: `
 - Use vocabulário frequente e estruturas fundamentais.
-- Explore presente simples, perguntas básicas, negativas,
-  verbos comuns, adjetivos e preposições.
+- Explore presente simples, perguntas básicas, negativas, verbos comuns, adjetivos e preposições.
 - As frases devem ter aproximadamente 5 a 12 palavras.
-- Evite construções muito complexas.
         `,
-
         intermediate: `
 - Utilize vocabulário mais diversificado e expressões naturais.
-- Explore passado, futuro, comparações, conectores,
-  verbos modais e orações subordinadas.
-- Inclua situações que exijam interpretação de contexto.
+- Explore passado, futuro, comparações, conectores, verbos modais e orações subordinadas.
 - As frases devem ter aproximadamente 9 a 18 palavras.
         `,
-
         advanced: `
 - Utilize vocabulário rico, expressões idiomáticas e nuances.
-- Explore condicionais, voz passiva, tempos compostos,
-  discurso indireto e estruturas subordinadas.
-- Inclua argumentos, hipóteses, opiniões e situações profissionais.
+- Explore condicionais, voz passiva, tempos compostos, discurso indireto e estruturas subordinadas.
 - As frases devem ter aproximadamente 12 a 25 palavras.
         `,
       };
 
-      const prompt = `
+      const historyBlock = `
+HISTÓRICO RECENTE DA PARTIDA:
+${
+  recentPhrases.length > 0
+    ? recentPhrases.map((phrase, index) => `${index + 1}. ${phrase}`).join("\n")
+    : "Nenhuma rodada anterior."
+}
+- Não repita nenhuma situação, tema ou frase do histórico.
+      `;
+
+      let prompt = "";
+
+      if (gameMode === "error_hunt") {
+        prompt = `
+Você é o professor responsável por criar desafios de "Caça-Erros Gramatical"
+para uma plataforma profissional de aprendizagem de idiomas.
+
+MISSÃO:
+Crie exatamente UMA frase escrita em ${languageName} que contenha de 1 a 3 erros propositais
+realistas (como erros de conjugação, auxiliar errado, concordância de gênero/número,
+preposição incorreta, artigo errado ou falso cognato comum entre brasileiros).
+
+TEMA DESTA RODADA: ${selectedTopic}
+NÍVEL DO ESTUDANTE: ${difficulty}
+${difficultyInstructions[difficulty as keyof typeof difficultyInstructions]}
+${historyBlock}
+
+REGRAS OBRIGATÓRIAS:
+- "original_text": A frase em ${languageName} CONTENDO os erros propositais. NÃO marque, sublinhe ou aponte onde estão os erros no texto.
+- "reference_answer": A mesma frase reescrita de forma 100% correta e natural em ${languageName}.
+- "evaluation_guide": Liste objetivamente em português brasileiro (máx. 2 frases) quais eram os erros inseridos e o que o aluno precisa corrigir.
+
+Retorne somente um objeto JSON válido, sem Markdown:
+{
+  "original_text": "Frase com erros em ${languageName}",
+  "reference_answer": "Frase corrigida em ${languageName}",
+  "evaluation_guide": "Lista dos erros inseridos"
+}
+        `;
+      } else if (gameMode === "context_reply") {
+        prompt = `
+Você é o professor responsável por criar desafios de "Resposta em Contexto" (conversação situacional)
+para uma plataforma profissional de aprendizagem de idiomas.
+
+MISSÃO:
+Crie uma situação realista do cotidiano e a fala de um interlocutor em ${languageName}
+para o estudante responder de forma natural e adequada em ${languageName}.
+
+TEMA DESTA RODADA: ${selectedTopic}
+NÍVEL DO ESTUDANTE: ${difficulty}
+${difficultyInstructions[difficulty as keyof typeof difficultyInstructions]}
+${historyBlock}
+
+REGRAS OBRIGATÓRIAS:
+- "original_text": Escreva exatamente neste formato de duas linhas:
+Cenário: [descrição curta da situação em português brasileiro]
+Interlocutor: "[fala natural em ${languageName}]"
+- "reference_answer": Um exemplo de resposta natural, educada e coerente em ${languageName} que o estudante poderia dar.
+- "evaluation_guide": Critérios objetivos em português brasileiro (máx. 2 frases) indicando qual intenção comunicativa torna a resposta válida.
+
+Retorne somente um objeto JSON válido, sem Markdown:
+{
+  "original_text": "Cenário: ...\nInterlocutor: \"...\"",
+  "reference_answer": "Resposta natural em ${languageName}",
+  "evaluation_guide": "Critérios de adequação ao contexto"
+}
+        `;
+      } else {
+        prompt = `
 Você é o professor responsável por criar desafios de tradução
 para uma plataforma profissional de aprendizagem de idiomas.
 
@@ -217,73 +232,24 @@ MISSÃO:
 Crie exatamente uma frase original em português brasileiro
 para o estudante traduzir para ${languageName}.
 
-TEMA DESTA RODADA:
-${selectedTopic}
-
-NÍVEL DO ESTUDANTE:
-${difficulty}
-
-ORIENTAÇÕES PARA O NÍVEL:
+TEMA DESTA RODADA: ${selectedTopic}
+NÍVEL DO ESTUDANTE: ${difficulty}
 ${difficultyInstructions[difficulty as keyof typeof difficultyInstructions]}
-
-VARIEDADE OBRIGATÓRIA:
-- Não use sempre frases sobre alimentação ou rotina matinal.
-- Explore situações reais, interessantes e diferentes.
-- Alterne entre perguntas, afirmações, negativas e hipóteses.
-- Varie pessoas, tempos verbais e construções gramaticais.
-- Não transforme todos os desafios em frases no presente.
-- Crie frases que ensinem algo útil ao estudante.
-- Não use frases artificiais apenas para testar gramática.
-
-HISTÓRICO RECENTE DA PARTIDA:
-${recentPhrases.length > 0
-  ? recentPhrases.map((phrase, index) => `${index + 1}. ${phrase}`).join("\n")
-  : "Nenhuma frase anterior."}
-
-REGRAS DE ORIGINALIDADE:
-- Não repita nenhuma frase do histórico.
-- Evite repetir o mesmo contexto, assunto ou estrutura gramatical.
-- Escolha uma situação diferente das rodadas anteriores.
-- Não mencione o tema escolhido explicitamente na resposta.
+${historyBlock}
 
 REGRAS DE QUALIDADE:
-- A frase original deve ser natural em português brasileiro.
-- Deve possuir uma tradução válida e natural em ${languageName}.
-- Evite ambiguidades que prejudiquem a avaliação.
-- Não inclua a tradução na frase original.
-- A tradução de referência deve preservar o significado.
-- A orientação de avaliação deve aceitar construções alternativas
-  semanticamente corretas.
-- Seja objetivo: cada campo deve conter apenas o necessário.
-- "original_text": uma única frase, sem explicações.
-- "reference_answer": somente a tradução natural.
-- "evaluation_guide": no máximo 2 frases curtas com critérios essenciais.
+- "original_text": uma única frase natural em português brasileiro, sem explicações.
+- "reference_answer": somente a tradução natural em ${languageName}.
+- "evaluation_guide": no máximo 2 frases curtas em português com critérios essenciais de avaliação.
 
-FORMATO DE RESPOSTA OBRIGATÓRIO:
-
-Retorne somente um objeto JSON válido.
-Não utilize Markdown.
-Não utilize blocos de código.
-Não escreva introduções ou explicações fora do JSON.
-Utilize aspas duplas em todas as chaves e strings.
-Não inclua vírgulas após o último campo.
-
-Estrutura obrigatória:
+Retorne somente um objeto JSON válido, sem Markdown:
 {
   "original_text": "Frase em português brasileiro",
   "reference_answer": "Tradução natural",
   "evaluation_guide": "Critérios específicos de avaliação"
 }
-      `;
-
-      console.log("[generate-round] Enviando prompt ao Gemini:", {
-        model: "gemini-3.8-flash",
-        difficulty,
-        targetLanguage,
-        topic: selectedTopic,
-      });
-
-      const generationStartedAt = Date.now();
+        `;
+      }
 
       const geminiResponse = await fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
@@ -294,18 +260,11 @@ Estrutura obrigatória:
             "x-goog-api-key": geminiApiKey,
           },
           body: JSON.stringify({
-            contents: [
-              {
-                parts: [{ text: prompt }],
-              },
-            ],
+            contents: [{ parts: [{ text: prompt }] }],
             generationConfig: {
               responseMimeType: "application/json",
               temperature: 0.7,
               maxOutputTokens: 1200,
-
-              // O Gemini estava gastando muitos tokens no raciocínio interno.
-              // "low" reduz esse custo para uma tarefa simples de geração de frase.
               thinkingConfig: {
                 thinkingLevel: "low",
               },
@@ -314,82 +273,40 @@ Estrutura obrigatória:
         }
       );
 
-      console.log("[generate-round] Status Gemini:", {
-        status: geminiResponse.status,
-        duration_ms: Date.now() - generationStartedAt,
-      });
-
       if (!geminiResponse.ok) {
         const errorDetails = await geminiResponse.text();
-
         console.error("[generate-round] Erro Gemini:", errorDetails);
-
         return Response.json(
-          { error: "Não foi possível gerar a frase." },
+          { error: "Não foi possível gerar o desafio." },
           { status: 502 }
         );
       }
 
       const geminiData = await geminiResponse.json();
-
       const candidate = geminiData.candidates?.[0];
 
-console.log("[generate-round] Finalização Gemini:", {
-  finishReason: candidate?.finishReason,
-  usageMetadata: geminiData.usageMetadata,
-});
-
-if (candidate?.finishReason === "MAX_TOKENS") {
-  throw new Error(
-    "O Gemini atingiu o limite de tokens antes de concluir a resposta."
-  );
-}
-
-      if (candidate?.finishReason && candidate.finishReason !== "STOP") {
-        console.error("[generate-round] Finalização inesperada do Gemini:", {
-          finishReason: candidate.finishReason,
-          usageMetadata: geminiData.usageMetadata,
-        });
+      if (candidate?.finishReason === "MAX_TOKENS") {
+        throw new Error(
+          "O Gemini atingiu o limite de tokens antes de concluir a resposta."
+        );
       }
 
-      console.log("[generate-round] Resposta do Gemini recebida");
-
-      const generatedText = geminiData.candidates?.[0]?.content?.parts
+      const generatedText = candidate?.content?.parts
         ?.map((part: { text?: string }) => part.text ?? "")
         .join("")
         .trim();
 
       if (!generatedText) {
-        console.error(
-          "[generate-round] Resposta inesperada do Gemini:",
-          JSON.stringify(geminiData)
-        );
-
         throw new Error("O Gemini não retornou um texto válido.");
       }
 
-      let generatedRound;
+      const cleanedText = generatedText
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/\s*```$/, "")
+        .trim();
 
-try {
-  // Remove possíveis blocos Markdown adicionados pelo modelo.
-  const cleanedText = generatedText
-    .replace(/^```json\s*/i, "")
-    .replace(/^```\s*/i, "")
-    .replace(/\s*```$/, "")
-    .trim();
-
-  generatedRound = JSON.parse(cleanedText);
-
-} catch (parseError) {
-  console.error("[generate-round] JSON inválido retornado pelo Gemini:", {
-    generatedText,
-    error: parseError instanceof Error
-      ? parseError.message
-      : String(parseError),
-  });
-
-  throw new Error("O Gemini retornou um JSON inválido.");
-}
+      const generatedRound = JSON.parse(cleanedText);
 
       if (
         typeof generatedRound.original_text !== "string" ||
@@ -399,28 +316,15 @@ try {
         typeof generatedRound.evaluation_guide !== "string" ||
         !generatedRound.evaluation_guide.trim()
       ) {
-        console.error(
-          "[generate-round] Formato inválido:",
-          generatedRound
-        );
-
         throw new Error("O formato da resposta do Gemini é inválido.");
       }
-
-      console.log("[generate-round] Frase gerada e validada");
 
       const supabaseUrl = Deno.env.get("SUPABASE_URL");
       const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
       if (!supabaseUrl || !serviceRoleKey) {
-        console.error(
-          "[generate-round] Configuração administrativa do Supabase ausente"
-        );
-
         throw new Error("Configuração do Supabase não encontrada.");
       }
-
-      console.log("[generate-round] Salvando rodada no Supabase");
 
       const saveResponse = await fetch(
         `${supabaseUrl}/rest/v1/rpc/save_generated_round`,
@@ -428,8 +332,8 @@ try {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            "apikey": serviceRoleKey,
-            "Authorization": `Bearer ${serviceRoleKey}`,
+            apikey: serviceRoleKey,
+            Authorization: `Bearer ${serviceRoleKey}`,
           },
           body: JSON.stringify({
             p_match_id: match.id,
@@ -443,44 +347,27 @@ try {
         }
       );
 
-      console.log("[generate-round] Status da gravação:", saveResponse.status);
-
       if (!saveResponse.ok) {
         const saveError = await saveResponse.text();
-
         console.error("[generate-round] Erro ao salvar rodada:", saveError);
-
         throw new Error("Não foi possível salvar a rodada no banco.");
       }
 
       const savedRound = await saveResponse.json();
 
-      console.log("[generate-round] Rodada salva:", {
+      return Response.json({
+        success: true,
         round_id: savedRound.round_id,
         round_number: savedRound.round_number,
+        original_text: generatedRound.original_text,
+        target_language: targetLanguage,
+        difficulty,
+        game_mode: gameMode,
+        round_ready: savedRound.round_ready,
+        response_deadline_at: savedRound.response_deadline_at,
       });
-
-      console.log("[generate-round] Execução concluída com sucesso");
-
-      return Response.json({
-  success: true,
-  round_id: savedRound.round_id,
-  round_number: savedRound.round_number,
-  original_text: generatedRound.original_text,
-  target_language: targetLanguage,
-  difficulty,
-
-  // Sincronização da rodada compartilhada
-  round_ready: savedRound.round_ready,
-  response_deadline_at: savedRound.response_deadline_at,
-});
-
     } catch (error) {
-      console.error("[generate-round] ERRO INTERNO:", {
-        message: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : null,
-      });
-
+      console.error("[generate-round] ERRO INTERNO:", error);
       return Response.json(
         { error: "Erro interno ao processar a solicitação." },
         { status: 500 }

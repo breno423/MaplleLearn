@@ -22,12 +22,119 @@ import {
   ChevronDown,
   LogOut,
   Save,
-  X,
+  Layers,
+  SearchCheck,
+  MessageSquareQuote,
+  CheckCircle2,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import './App.css';
 import FriendsPanel from './components/friends/FriendsPanel';
 import VictoryScreen from './components/match/VictoryScreen';
+
+export type GameModeId = 'translation' | 'error_hunt' | 'context_reply';
+
+interface GameModeConfig {
+  id: GameModeId;
+  title: string;
+  badge: string;
+  accent: 'violet' | 'gold' | 'green';
+  tagline: string;
+  description: string;
+  roundsLabel: string;
+  scoringLabel: string;
+  examplePrompt: string;
+  exampleAnswer: string;
+  challengeEyebrow: string;
+  challengeHeading: string;
+  challengeSubheading?: string;
+  inputPlaceholder: string;
+  answerLabel: string;
+  correctionLabel: string;
+  explanationLabel: string;
+  alternativesLabel: string;
+}
+
+const GAME_MODES: GameModeConfig[] = [
+  {
+    id: 'translation',
+    title: 'Duelo de Tradução',
+    badge: 'CLÁSSICO • 1V1',
+    accent: 'violet',
+    tagline: 'Precisão e vocabulário sob pressão.',
+    description:
+      'Receba frases reais em português e traduza com naturalidade para o francês ou inglês antes que o cronômetro zere.',
+    roundsLabel: '5 rodadas simultâneas',
+    scoringLabel: 'Até 10 pts por rodada',
+    examplePrompt: 'Nós decidimos adiar a reunião para amanhã à tarde.',
+    exampleAnswer: 'Nous avons décidé de reporter la réunion à demain après-midi.',
+    challengeEyebrow: 'DESAFIO DE TRADUÇÃO',
+    challengeHeading: 'Traduza a frase abaixo:',
+    inputPlaceholder: 'Digite sua tradução...',
+    answerLabel: 'Sua resposta:',
+    correctionLabel: 'Tradução corrigida:',
+    explanationLabel: 'Explicação gramatical:',
+    alternativesLabel: 'Outras traduções possíveis:',
+  },
+  {
+    id: 'error_hunt',
+    title: 'Caça-Erros Gramatical',
+    badge: 'NOVO • DETETIVE',
+    accent: 'gold',
+    tagline: 'Encontre e corrija armadilhas reais do idioma.',
+    description:
+      'A IA apresenta uma frase no idioma escolhido com erros ocultos de conjugação, concordância ou falsos cognatos. Reescreva-a sem falhas.',
+    roundsLabel: '5 rodadas simultâneas',
+    scoringLabel: 'Até 10 pts por rodada',
+    examplePrompt: 'Elle a allé au marché hier et a acheté des pommes rouge.',
+    exampleAnswer: 'Elle est allée au marché hier et a acheté des pommes rouges.',
+    challengeEyebrow: 'CAÇA-ERROS GRAMATICAL',
+    challengeHeading: 'Encontre e corrija os erros da frase:',
+    challengeSubheading:
+      'A frase abaixo contém erros propositais de gramática ou vocabulário. Reescreva a versão correta no idioma escolhido.',
+    inputPlaceholder: 'Reescreva a frase corrigida...',
+    answerLabel: 'Sua correção:',
+    correctionLabel: 'Frase corrigida:',
+    explanationLabel: 'Erros encontrados e explicação:',
+    alternativesLabel: 'Outras formas corretas:',
+  },
+  {
+    id: 'context_reply',
+    title: 'Resposta em Contexto',
+    badge: 'NOVO • CONVERSAÇÃO',
+    accent: 'green',
+    tagline: 'Pense e responda como em uma conversa real.',
+    description:
+      'Enfrente situações do cotidiano — entrevistas, viagens, cafés ou trabalho — respondendo à fala de um interlocutor no idioma escolhido.',
+    roundsLabel: '5 rodadas simultâneas',
+    scoringLabel: 'Até 10 pts por rodada',
+    examplePrompt:
+      'Cenário: Você chegou atrasado a uma reunião de equipe.\nInterlocutor: "Bonjour ! On vient juste de commencer, tout va bien ?"',
+    exampleAnswer:
+      'Bonjour ! Désolé pour le retard, il y avait beaucoup de circulation. Je suis prêt.',
+    challengeEyebrow: 'RESPOSTA EM CONTEXTO',
+    challengeHeading: 'Responda à situação abaixo:',
+    challengeSubheading:
+      'Leia o cenário e responda de forma natural e coerente no idioma escolhido.',
+    inputPlaceholder: 'Escreva sua resposta no idioma escolhido...',
+    answerLabel: 'Sua resposta:',
+    correctionLabel: 'Sugestão de resposta natural:',
+    explanationLabel: 'Análise de contexto e gramática:',
+    alternativesLabel: 'Outras respostas naturais:',
+  },
+];
+
+const GAME_MODES_MAP: Record<GameModeId, GameModeConfig> = {
+  translation: GAME_MODES[0],
+  error_hunt: GAME_MODES[1],
+  context_reply: GAME_MODES[2],
+};
+
+function renderModeIcon(modeId: GameModeId, size = 22) {
+  if (modeId === 'error_hunt') return <SearchCheck size={size} />;
+  if (modeId === 'context_reply') return <MessageSquareQuote size={size} />;
+  return <Globe2 size={size} />;
+}
 
 export function Maplle() {
   return (
@@ -210,10 +317,14 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [screen, setScreen] = useState<
-    'login' | 'rooms' | 'lobby' | 'profile' | 'match' | 'friends'
+    'login' | 'rooms' | 'modes' | 'lobby' | 'profile' | 'match' | 'friends'
   >('login');
+  const [modesReturnScreen, setModesReturnScreen] = useState<'rooms' | 'lobby'>('rooms');
+  const [selectedGameMode, setSelectedGameMode] = useState<GameModeId>('translation');
+  const activeModeConfig = GAME_MODES_MAP[selectedGameMode] ?? GAME_MODES[0];
+
   const [profileReturnScreen, setProfileReturnScreen] = useState<
-    'rooms' | 'lobby' | 'match'
+    'rooms' | 'modes' | 'lobby' | 'match'
   >('rooms');
   const [profile, setProfile] = useState<{
     display_name: string;
@@ -242,8 +353,6 @@ export default function App() {
   const [copied, setCopied] = useState(false);
   const [activeRoomId, setActiveRoomId] = useState('');
   const [currentUserId, setCurrentUserId] = useState('');
-  const [currentPlayerId, setCurrentPlayerId] = useState('');
-  const isMyTurn = currentPlayerId === currentUserId;
   const [hostId, setHostId] = useState('');
   const [members, setMembers] = useState<
     {
@@ -261,7 +370,6 @@ export default function App() {
   const timeoutTriggeredRef = useRef<string | null>(null);
   const ignoredRoundRef = useRef<number | null>(null);
   const [originalText, setOriginalText] = useState('');
-  // Estado compartilhado da partida
   const [currentRound, setCurrentRound] = useState(0);
   const timerTotalRef = useRef<{ key: string | null; total: number }>({
     key: null,
@@ -297,7 +405,6 @@ export default function App() {
     was_timeout?: boolean;
   } | null>(null);
 
-  const [nextPlayerId, setNextPlayerId] = useState('');
   const [matchFinished, setMatchFinished] = useState(false);
 
   async function loadUserProfile(user: {
@@ -305,7 +412,6 @@ export default function App() {
     email?: string;
     user_metadata?: Record<string, any>;
   }) {
-
     const metadata = user.user_metadata ?? {};
 
     const providerName = String(
@@ -358,9 +464,7 @@ export default function App() {
       });
 
       setProfileName(initialProfile.display_name);
-
       setProfileUsername('');
-
       return;
     }
 
@@ -370,7 +474,6 @@ export default function App() {
       username: existing.username || '',
     };
 
-    // Preenche dados ausentes, mas preserva personalizações existentes.
     if (!existing.display_name || (!existing.avatar_url && providerAvatar)) {
       const { error: updateError } = await supabase
         .from('profiles')
@@ -406,7 +509,6 @@ export default function App() {
     return () => clearInterval(interval);
   }, [screen, activeRoomId, currentUserId]);
 
-
   useEffect(() => {
     if (screen !== 'match' || !activeRoomId || !currentUserId) {
       return;
@@ -419,16 +521,17 @@ export default function App() {
       const { data: match, error } = await supabase
         .from('matches')
         .select(`
-        id,
-        player_one_id,
-        player_two_id,
-        player_one_language,
-        player_two_language,
-        current_round,
-        total_rounds,
-        response_deadline_at,
-        status
-      `)
+          id,
+          player_one_id,
+          player_two_id,
+          player_one_language,
+          player_two_language,
+          game_mode,
+          current_round,
+          total_rounds,
+          response_deadline_at,
+          status
+        `)
         .eq('room_id', activeRoomId)
         .maybeSingle();
 
@@ -442,6 +545,10 @@ export default function App() {
       }
 
       setActiveMatchId(match.id);
+
+      if (match.game_mode && match.game_mode in GAME_MODES_MAP) {
+        setSelectedGameMode(match.game_mode as GameModeId);
+      }
 
       const isPlayerOne = match.player_one_id === currentUserId;
 
@@ -467,7 +574,6 @@ export default function App() {
       setRoundReady(Boolean(match.response_deadline_at));
       setMatchFinished(match.status === 'completed');
 
-      // Escuta alterações da partida nos dois navegadores.
       if (!channel) {
         channel = supabase
           .channel(`match-state-${match.id}`)
@@ -489,7 +595,6 @@ export default function App() {
 
     void loadActiveMatch();
 
-    // Polling como segurança caso o Realtime não entregue o evento.
     const interval = window.setInterval(() => {
       void loadActiveMatch();
     }, 1500);
@@ -503,7 +608,6 @@ export default function App() {
       }
     };
   }, [screen, activeRoomId, currentUserId]);
-
 
   useEffect(() => {
     if (
@@ -521,20 +625,20 @@ export default function App() {
       const { data, error } = await supabase
         .from('match_answers')
         .select(`
-        player_id,
-        user_answer,
-        is_correct,
-        score,
-        corrected_answer,
-        feedback,
-        grammar_explanation,
-        alternative_translations,
-        was_timeout,
-        match_rounds!inner (
-          match_id,
-          round_number
-        )
-      `)
+          player_id,
+          user_answer,
+          is_correct,
+          score,
+          corrected_answer,
+          feedback,
+          grammar_explanation,
+          alternative_translations,
+          was_timeout,
+          match_rounds!inner (
+            match_id,
+            round_number
+          )
+        `)
         .eq('match_rounds.match_id', activeMatchId)
         .eq('match_rounds.round_number', currentRound);
 
@@ -545,9 +649,9 @@ export default function App() {
 
       if (cancelled || !data) return;
 
-      // O banco soma respostas e subtrai dicas dos dois participantes.
       const { data: scores, error: scoreError } = await supabase.rpc(
-        'get_match_scores', { p_match_id: activeMatchId }
+        'get_match_scores',
+        { p_match_id: activeMatchId }
       );
 
       if (scoreError) {
@@ -560,13 +664,10 @@ export default function App() {
 
       if (cancelled) return;
 
-      // Não restaura o feedback de uma rodada já encerrada localmente.
       if (ignoredRoundRef.current === currentRound) return;
 
-      // A rodada só termina quando existem duas respostas.
       setRoundCompleted(data.length >= 2);
 
-      // Recupera o feedback próprio, inclusive em caso de timeout.
       const ownAnswer = data.find(
         (answer) => answer.player_id === currentUserId
       );
@@ -589,10 +690,8 @@ export default function App() {
       }
     }
 
-    // Primeira consulta imediata.
     void loadRoundProgress();
 
-    // Atualiza o progresso mesmo se o Realtime falhar.
     const progressInterval = window.setInterval(() => {
       void loadRoundProgress();
     }, 1500);
@@ -671,13 +770,10 @@ export default function App() {
         !roundEvaluation &&
         timeoutTriggeredRef.current !== timeoutKey
       ) {
-        // Impede chamadas duplicadas para esta rodada.
         timeoutTriggeredRef.current = timeoutKey;
 
-        console.log('[match] Prazo encerrado. Processando timeouts.');
-
         void (async () => {
-          const { data, error } = await supabase.functions.invoke(
+          const { error } = await supabase.functions.invoke(
             'process-timeouts',
             {
               body: {
@@ -687,16 +783,9 @@ export default function App() {
           );
 
           if (error) {
-            console.error(
-              '[match] Erro ao processar timeouts:',
-              error
-            );
-
+            console.error('[match] Erro ao processar timeouts:', error);
             setNotice('Não foi possível processar o encerramento do tempo.');
-            return;
           }
-
-          console.log('[match] Timeouts processados:', data);
         })();
       }
     };
@@ -737,7 +826,6 @@ export default function App() {
 
       if (!mounted) return;
 
-      // Verifica se o usuário ainda pertence a uma sala.
       const { data: membership, error: membershipError } = await supabase
         .from('room_members')
         .select('room_id')
@@ -755,7 +843,7 @@ export default function App() {
       if (membership?.room_id) {
         const { data: room, error: roomError } = await supabase
           .from('rooms')
-          .select('id, code, status, host_id')
+          .select('id, code, status, host_id, game_mode')
           .eq('id', membership.room_id)
           .maybeSingle();
 
@@ -766,13 +854,11 @@ export default function App() {
           setActiveCode(room.code);
           setHostId(room.host_id);
           setRoomStatus(room.status);
+          if (room.game_mode && room.game_mode in GAME_MODES_MAP) {
+            setSelectedGameMode(room.game_mode as GameModeId);
+          }
 
-          setScreen(
-            room.status === 'playing'
-              ? 'match'
-              : 'lobby'
-          );
-
+          setScreen(room.status === 'playing' ? 'match' : 'lobby');
           return;
         }
       }
@@ -780,9 +866,7 @@ export default function App() {
       setScreen('rooms');
     }
 
-
     checkSession();
-
 
     let authTimeout: number | undefined;
 
@@ -792,14 +876,12 @@ export default function App() {
       if (!mounted) return;
 
       if (event === 'SIGNED_IN' && session?.user) {
-        // Aguarda o callback de autenticação terminar antes de consultar o perfil.
         window.clearTimeout(authTimeout);
 
         authTimeout = window.setTimeout(() => {
           if (!mounted) return;
 
           const user = session.user;
-
           setCurrentUserId(user.id);
           void loadUserProfile(user);
         }, 0);
@@ -817,6 +899,7 @@ export default function App() {
         setMembers([]);
         setIsReady(false);
         setRoomStatus('waiting');
+        setSelectedGameMode('translation');
 
         setProfile({
           display_name: 'Jogador',
@@ -837,7 +920,6 @@ export default function App() {
       window.clearTimeout(authTimeout);
       subscription.unsubscribe();
     };
-
   }, []);
 
   useEffect(() => {
@@ -858,14 +940,9 @@ export default function App() {
     };
   }, []);
 
-
   async function continueAfterEvaluation() {
     if (roundLoading || matchFinished) return;
-
-    // Impede que o polling recupere o feedback da rodada anterior.
     ignoredRoundRef.current = currentRound;
-
-    // Gera imediatamente o próximo desafio individual.
     await generateRound();
   }
 
@@ -935,14 +1012,12 @@ export default function App() {
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Ocorreu um erro na autenticação.';
-
       setNotice(message);
     } finally {
       setLoading(false);
     }
   }
 
-  // Recarrega a dica ao atualizar a página; o texto é privado do jogador.
   useEffect(() => {
     let cancelled = false;
     setHintData(null);
@@ -960,7 +1035,9 @@ export default function App() {
       if (!cancelled && data) setHintData(data);
     }
     void restoreHint();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [screen, activeRoundId, currentUserId]);
 
   async function generateRound() {
@@ -978,6 +1055,7 @@ export default function App() {
     setRoundReady(false);
     setResponseDeadlineAt(null);
     setRemainingSeconds(null);
+
     try {
       const { data, error } = await supabase.functions.invoke(
         'generate-round',
@@ -988,18 +1066,16 @@ export default function App() {
 
       if (error) {
         let details = null;
-
         if (error.context instanceof Response) {
           details = await error.context.clone().text();
         }
-
         console.error('Erro detalhado ao gerar rodada:', {
           message: error.message,
           details,
         });
-
         throw error;
       }
+
       if (!data?.success || !data?.round_id || !data?.original_text) {
         throw new Error('Não foi possível carregar a rodada.');
       }
@@ -1008,29 +1084,19 @@ export default function App() {
       setRoundNumber(data.round_number);
       setCurrentRound(data.round_number);
       setOriginalText(data.original_text);
-
       setRoundReady(Boolean(data.round_ready));
       setResponseDeadlineAt(data.response_deadline_at ?? null);
-
-      console.log('Estado de sincronização:', {
-        round_ready: data.round_ready,
-        response_deadline_at: data.response_deadline_at,
-      });
-
-      console.log('Rodada carregada:', data);
     } catch (error) {
       console.error('Erro ao gerar rodada:', error);
-
       setNotice(
         error instanceof Error
           ? error.message
-          : 'Não foi possível gerar a frase.'
+          : 'Não foi possível gerar o desafio.'
       );
     } finally {
       setRoundLoading(false);
     }
   }
-
 
   async function submitAnswer() {
     if (
@@ -1060,15 +1126,12 @@ export default function App() {
 
       if (error) {
         const context = (error as any).context;
-
         if (context instanceof Response) {
           const details = await context.clone().json().catch(() => null);
-
           throw new Error(
             details?.error || 'Não foi possível avaliar sua resposta.'
           );
         }
-
         throw error;
       }
 
@@ -1076,16 +1139,11 @@ export default function App() {
         throw new Error('A avaliação retornou um resultado inválido.');
       }
 
-      // Guarda o feedback antes de qualquer atualização da interface.
       setRoundEvaluation(data.evaluation);
       setRoundCompleted(Boolean(data.round_completed));
       setMatchFinished(Boolean(data.match_finished));
-
-      console.log('Avaliação recebida:', data);
-
     } catch (error) {
       console.error('Erro ao enviar resposta:', error);
-
       setNotice(
         error instanceof Error
           ? error.message
@@ -1096,13 +1154,20 @@ export default function App() {
     }
   }
 
-
   async function requestHint(level: 'simple' | 'medium' | 'extreme') {
     if (
-      !activeMatchId || !activeRoundId || !roundReady ||
-      roundEvaluation || hintData || hintLoading || answerLoading ||
-      remainingSeconds === null || remainingSeconds <= 0
-    ) return;
+      !activeMatchId ||
+      !activeRoundId ||
+      !roundReady ||
+      roundEvaluation ||
+      hintData ||
+      hintLoading ||
+      answerLoading ||
+      remainingSeconds === null ||
+      remainingSeconds <= 0
+    ) {
+      return;
+    }
 
     setHintLoading(true);
     setNotice('');
@@ -1112,9 +1177,10 @@ export default function App() {
       });
       if (error) {
         const response = (error as any).context;
-        const details = response instanceof Response
-          ? await response.clone().json().catch(() => null)
-          : null;
+        const details =
+          response instanceof Response
+            ? await response.clone().json().catch(() => null)
+            : null;
         throw new Error(details?.error || 'Não foi possível gerar a dica.');
       }
       if (!data?.success || !data.hint_text || !data.penalty_points) {
@@ -1126,7 +1192,6 @@ export default function App() {
         hint_text: data.hint_text,
       });
       setHintPanelOpen(false);
-      // O polling de get_match_scores atualiza o placar para os dois jogadores.
     } catch (error) {
       setNotice(error instanceof Error ? error.message : 'Erro ao solicitar dica.');
     } finally {
@@ -1235,42 +1300,37 @@ export default function App() {
 
   async function handleSignOut() {
     const { error } = await supabase.auth.signOut();
-
     if (error) {
       setNotice('Não foi possível sair da conta.');
     }
   }
 
-
-  async function createRoom() {
+  async function createRoom(modeOverride?: GameModeId) {
+    const modeToUse = modeOverride ?? selectedGameMode;
     setLoading(true);
     setNotice('');
 
     try {
-      const { data, error } = await supabase.rpc('create_room');
+      const { data, error } = await supabase.rpc('create_room', {
+        p_game_mode: modeToUse,
+      });
 
       if (error) throw error;
 
-      const room = data as { room_id: string; code: string };
+      const room = data as { room_id: string; code: string; game_mode?: GameModeId };
 
       setActiveRoomId(room.room_id);
       setActiveCode(room.code);
-
-      // O usuário que criou a sala é o anfitrião.
+      setSelectedGameMode(room.game_mode ?? modeToUse);
       setHostId(currentUserId);
-
       setIsReady(false);
       setMembers([]);
       setRoomStatus('waiting');
 
       setScreen('lobby');
-
-      // Carrega os membros imediatamente.
       await refreshLobby(room.room_id);
-
     } catch (error) {
       console.error('Erro ao criar sala:', error);
-
       setNotice(
         error instanceof Error
           ? error.message
@@ -1279,6 +1339,35 @@ export default function App() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleSelectModeFromScreen(chosenMode: GameModeId) {
+    setSelectedGameMode(chosenMode);
+    setNotice('');
+
+    if (modesReturnScreen === 'lobby' && activeRoomId && hostId === currentUserId) {
+      setLoading(true);
+      try {
+        const { error } = await supabase.rpc('set_room_game_mode', {
+          p_room_id: activeRoomId,
+          p_game_mode: chosenMode,
+        });
+        if (error) throw error;
+        await refreshLobby(activeRoomId);
+        setScreen('lobby');
+      } catch (error) {
+        setNotice(
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível atualizar o modo da sala.'
+        );
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    await createRoom(chosenMode);
   }
 
   async function joinRoom(e: React.FormEvent<HTMLFormElement>) {
@@ -1310,7 +1399,6 @@ export default function App() {
       setRoomStatus('waiting');
       setScreen('lobby');
 
-      // Carrega os dois jogadores imediatamente.
       await refreshLobby(room.room_id);
     } catch (error) {
       setNotice(
@@ -1323,10 +1411,8 @@ export default function App() {
 
   async function refreshLobby(roomId?: string) {
     const targetRoomId = roomId || activeRoomId;
-
     if (!targetRoomId) return;
 
-    // Atualiza os jogadores
     const { data: players, error } = await supabase.rpc(
       'get_room_members',
       { p_room_id: targetRoomId }
@@ -1367,18 +1453,15 @@ export default function App() {
     setMembers(updatedPlayers);
 
     const myMembership = (players || []).find(
-      (player: {
-        user_id: string;
-        is_ready: boolean;
-      }) => player.user_id === currentUserId
+      (player: { user_id: string; is_ready: boolean }) =>
+        player.user_id === currentUserId
     );
 
     setIsReady(myMembership?.is_ready ?? false);
 
-    // Consulta o status atual da sala
     const { data: room, error: roomError } = await supabase
       .from('rooms')
-      .select('status')
+      .select('status, game_mode')
       .eq('id', targetRoomId)
       .maybeSingle();
 
@@ -1389,6 +1472,9 @@ export default function App() {
 
     if (room) {
       setRoomStatus(room.status);
+      if (room.game_mode && room.game_mode in GAME_MODES_MAP) {
+        setSelectedGameMode(room.game_mode as GameModeId);
+      }
 
       if (room.status === 'playing') {
         setScreen('match');
@@ -1416,8 +1502,6 @@ export default function App() {
   async function startRoom() {
     if (!activeRoomId) return;
 
-    console.log('Iniciando partida:', activeRoomId);
-
     setLoading(true);
     setNotice('');
 
@@ -1426,8 +1510,6 @@ export default function App() {
         p_room_id: activeRoomId,
       });
 
-      console.log('Resultado start_room:', { data, error });
-
       if (error) throw error;
 
       if (!data?.match_id) {
@@ -1435,14 +1517,13 @@ export default function App() {
       }
 
       setActiveMatchId(data.match_id);
+      if (data.game_mode && data.game_mode in GAME_MODES_MAP) {
+        setSelectedGameMode(data.game_mode as GameModeId);
+      }
       setRoomStatus('playing');
       setScreen('match');
-
-      console.log('Tela alterada para match');
-
     } catch (error) {
       console.error('Erro ao iniciar partida:', error);
-
       setNotice(
         error instanceof Error
           ? error.message
@@ -1452,6 +1533,7 @@ export default function App() {
       setLoading(false);
     }
   }
+
   async function leaveRoom() {
     if (!activeRoomId) return;
 
@@ -1499,13 +1581,9 @@ export default function App() {
       if (error) throw error;
 
       setMatchLanguage(language);
-
       setLanguagesReady(Boolean(data?.both_selected));
-
-      console.log('Idioma selecionado:', data);
     } catch (error) {
       console.error('Erro ao escolher idioma:', error);
-
       setNotice(
         error instanceof Error
           ? error.message
@@ -1520,7 +1598,6 @@ export default function App() {
     try {
       await navigator.clipboard.writeText(activeCode);
       setCopied(true);
-
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setNotice('Não foi possível copiar o código.');
@@ -1535,12 +1612,12 @@ export default function App() {
       const options =
         provider === 'github'
           ? {
-            redirectTo: window.location.origin,
-            scopes: 'read:user user:email',
-          }
+              redirectTo: window.location.origin,
+              scopes: 'read:user user:email',
+            }
           : {
-            redirectTo: window.location.origin,
-          };
+              redirectTo: window.location.origin,
+            };
 
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
@@ -1559,8 +1636,6 @@ export default function App() {
       setNotice(message);
       setLoading(false);
     }
-
-
   }
 
   return (
@@ -1610,13 +1685,14 @@ export default function App() {
                     setProfileNotice('');
                     setProfileMenuOpen(false);
 
-                    // Guarda de onde o usuário abriu o perfil
                     setProfileReturnScreen(
                       screen === 'match'
                         ? 'match'
                         : screen === 'lobby'
                           ? 'lobby'
-                          : 'rooms'
+                          : screen === 'modes'
+                            ? 'modes'
+                            : 'rooms'
                     );
 
                     setScreen('profile');
@@ -1645,7 +1721,6 @@ export default function App() {
       {/* Seção Principal */}
       {screen === 'login' && (
         <section className="hero">
-          {/* Lado Esquerdo - Apresentação */}
           <div className="intro">
             <div className="eyebrow">
               <Sparkles size={15} /> APRENDER PODE SER UMA AVENTURA
@@ -1689,7 +1764,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Lado Direito - Card de Login/Cadastro */}
           <div className="login-side">
             <div className="login-card">
               <div className="card-kicker">BEM-VINDO AO FRENCHOS</div>
@@ -1731,10 +1805,8 @@ export default function App() {
                 {mode === 'signup' && (
                   <>
                     <label htmlFor="name">Nome</label>
-
                     <div className="input-wrap">
                       <UserRound size={18} />
-
                       <input
                         id="name"
                         type="text"
@@ -1795,10 +1867,8 @@ export default function App() {
                 {mode === 'signup' && (
                   <>
                     <label htmlFor="confirm-password">Confirmar senha</label>
-
                     <div className="input-wrap">
                       <LockKeyhole size={18} />
-
                       <input
                         id="confirm-password"
                         type={showPassword ? 'text' : 'password'}
@@ -1821,7 +1891,6 @@ export default function App() {
                     : mode === 'login'
                       ? 'Entrar na minha conta'
                       : 'Criar minha conta'}
-
                   {!loading && <ArrowRight size={18} />}
                 </button>
               </form>
@@ -1878,7 +1947,9 @@ export default function App() {
               ? 'Voltar à partida'
               : profileReturnScreen === 'lobby'
                 ? 'Voltar à sala'
-                : 'Voltar às salas'}
+                : profileReturnScreen === 'modes'
+                  ? 'Voltar aos modos'
+                  : 'Voltar às salas'}
           </button>
 
           <div className="profile-card">
@@ -1887,7 +1958,9 @@ export default function App() {
               SUA CONTA
             </div>
 
-            <h1>Meu <span>perfil.</span></h1>
+            <h1>
+              Meu <span>perfil.</span>
+            </h1>
 
             <p className="intro-copy">
               Personalize sua identidade no Maplle Learn.
@@ -1908,13 +1981,10 @@ export default function App() {
               <label className="avatar-upload-button">
                 <Camera size={17} />
                 Alterar foto
-
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
-                  onChange={(e) =>
-                    setProfileFile(e.target.files?.[0] || null)
-                  }
+                  onChange={(e) => setProfileFile(e.target.files?.[0] || null)}
                   hidden
                 />
               </label>
@@ -1967,23 +2037,44 @@ export default function App() {
 
       {screen === 'rooms' && (
         <section className="workspace">
+          <div className="rooms-toolbar">
+            {activeRoomId ? (
+              <button
+                className="back-link"
+                onClick={leaveRoom}
+                disabled={loading}
+              >
+                <ArrowLeft size={16} />
+                Sair da sala
+              </button>
+            ) : (
+              <span />
+            )}
 
-          <button
-            className="back-link"
-            onClick={leaveRoom}
-            disabled={loading}
-          >
-            <ArrowLeft size={16} />
-            Sair da sala
-          </button>
+            <div className="rooms-toolbar-actions">
+              <button
+                type="button"
+                className="modes-open-button"
+                onClick={() => {
+                  setModesReturnScreen('rooms');
+                  setNotice('');
+                  setScreen('modes');
+                }}
+              >
+                <Layers size={17} />
+                Modos de jogo ({GAME_MODES.length})
+              </button>
 
-          <button
-            className="friends-open-button"
-            onClick={() => setScreen('friends')}
-          >
-            <Users size={17} />
-            Meus amigos
-          </button>
+              <button
+                type="button"
+                className="friends-open-button"
+                onClick={() => setScreen('friends')}
+              >
+                <Users size={17} />
+                Meus amigos
+              </button>
+            </div>
+          </div>
 
           <div className="workspace-heading">
             <div className="eyebrow">
@@ -1996,28 +2087,43 @@ export default function App() {
             </h1>
 
             <p className="intro-copy">
-              Crie uma sala e convide alguém ou entre em uma
-              partida usando um código.
+              Escolha entre os 3 modos de duelo, crie uma sala privada ou entre
+              em uma partida com código.
             </p>
           </div>
 
           <div className="room-options">
-
             <article className="option-card">
               <div className="option-icon">
                 <Plus size={24} />
               </div>
 
-              <span className="card-kicker">
-                VOCÊ É O ANFITRIÃO
-              </span>
+              <span className="card-kicker">VOCÊ É O ANFITRIÃO</span>
 
               <h2>Criar uma sala</h2>
 
               <p>
-                Gere um código exclusivo e espere seu adversário
-                entrar para começar o duelo.
+                Gere um código exclusivo no modo selecionado e espere seu
+                adversário entrar para duelar.
               </p>
+
+              <div className="selected-mode-banner">
+                <div className="selected-mode-info">
+                  <span>MODO SELECIONADO</span>
+                  <strong>{activeModeConfig.title}</strong>
+                </div>
+                <button
+                  type="button"
+                  className="change-mode-link"
+                  onClick={() => {
+                    setModesReturnScreen('rooms');
+                    setNotice('');
+                    setScreen('modes');
+                  }}
+                >
+                  Ver todos os modos
+                </button>
+              </div>
 
               <div className="option-meta">
                 <Users size={16} />
@@ -2026,41 +2132,36 @@ export default function App() {
 
               <button
                 className="submit-button"
-                onClick={createRoom}
+                onClick={() => void createRoom()}
+                disabled={loading}
               >
-                Criar sala
+                {loading ? 'Criando sala...' : 'Criar sala'}
                 <ArrowRight size={18} />
               </button>
             </article>
 
-            <article className="option-card">
+            <article className="option-card join-card">
               <div className="option-icon join-icon">
                 <DoorOpen size={24} />
               </div>
 
-              <span className="card-kicker">
-                JÁ TEM UM CONVITE?
-              </span>
+              <span className="card-kicker">JÁ TEM UM CONVITE?</span>
 
               <h2>Entrar em uma sala</h2>
 
               <p>
-                Insira o código que seu amigo compartilhou
-                com você.
+                Insira o código que seu amigo compartilhou com você. O modo da
+                partida segue a escolha do anfitrião.
               </p>
 
               <form onSubmit={joinRoom}>
-                <label htmlFor="room-code">
-                  Código da sala
-                </label>
+                <label htmlFor="room-code">Código da sala</label>
 
                 <div className="input-wrap">
                   <input
                     id="room-code"
                     value={roomCode}
-                    onChange={(e) =>
-                      setRoomCode(e.target.value.toUpperCase())
-                    }
+                    onChange={(e) => setRoomCode(e.target.value.toUpperCase())}
                     placeholder="FR-8K29"
                     maxLength={7}
                   />
@@ -2069,6 +2170,7 @@ export default function App() {
                 <button
                   className="submit-button secondary-submit"
                   type="submit"
+                  disabled={loading}
                 >
                   Entrar na sala
                   <ArrowRight size={18} />
@@ -2081,7 +2183,112 @@ export default function App() {
                 </div>
               )}
             </article>
+          </div>
+        </section>
+      )}
 
+      {screen === 'modes' && (
+        <section className="workspace modes-workspace">
+          <button
+            type="button"
+            className="back-link"
+            onClick={() => {
+              setNotice('');
+              setScreen(modesReturnScreen);
+            }}
+          >
+            <ArrowLeft size={16} />
+            {modesReturnScreen === 'lobby'
+              ? 'Voltar para a sala'
+              : 'Voltar para Central de Partidas'}
+          </button>
+
+          <div className="workspace-heading modes-heading">
+            <div className="eyebrow">
+              <Layers size={15} />
+              MODOS DE JOGO • FRENCHOS
+            </div>
+
+            <h1>
+              Escolha seu <span>desafio.</span>
+            </h1>
+
+            <p className="intro-copy">
+              Todos os modos funcionam em francês ou inglês, com 5 rodadas
+              simultâneas, cronômetro sincronizado e tutor por IA da Maplle.
+            </p>
+          </div>
+
+          {notice && (
+            <div className="notice" role="status">
+              {notice}
+            </div>
+          )}
+
+          <div className="modes-grid">
+            {GAME_MODES.map((gameMode) => {
+              const isSelected = selectedGameMode === gameMode.id;
+
+              return (
+                <article
+                  key={gameMode.id}
+                  className={`mode-card is-${gameMode.accent} ${
+                    isSelected ? 'is-selected' : ''
+                  }`}
+                >
+                  <div className="mode-card-top">
+                    <div className={`mode-card-icon is-${gameMode.accent}`}>
+                      {renderModeIcon(gameMode.id, 24)}
+                    </div>
+                    <span className={`mode-badge is-${gameMode.accent}`}>
+                      {gameMode.badge}
+                    </span>
+                  </div>
+
+                  <h2>{gameMode.title}</h2>
+                  <p className="mode-tagline">{gameMode.tagline}</p>
+                  <p className="mode-description">{gameMode.description}</p>
+
+                  <div className="mode-example">
+                    <span>EXEMPLO DE RODADA</span>
+                    <p className="mode-example-prompt">{gameMode.examplePrompt}</p>
+                    <small>
+                      <strong>Resposta esperada:</strong> {gameMode.exampleAnswer}
+                    </small>
+                  </div>
+
+                  <div className="mode-specs">
+                    <span>
+                      <Clock size={14} /> {gameMode.roundsLabel}
+                    </span>
+                    <span>
+                      <Sparkles size={14} /> {gameMode.scoringLabel}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    className={`submit-button mode-select-button ${
+                      gameMode.accent === 'gold'
+                        ? 'secondary-submit'
+                        : gameMode.accent === 'green'
+                          ? 'green-submit'
+                          : ''
+                    }`}
+                    disabled={loading}
+                    onClick={() => void handleSelectModeFromScreen(gameMode.id)}
+                  >
+                    {isSelected ? <CheckCircle2 size={18} /> : null}
+                    {loading && isSelected
+                      ? 'Preparando...'
+                      : modesReturnScreen === 'lobby'
+                        ? 'Aplicar modo na sala'
+                        : 'Jogar este modo'}
+                    <ArrowRight size={18} />
+                  </button>
+                </article>
+              );
+            })}
           </div>
         </section>
       )}
@@ -2095,7 +2302,6 @@ export default function App() {
 
       {screen === 'lobby' && (
         <section className="workspace lobby-workspace">
-
           <button
             className="back-link"
             onClick={leaveRoom}
@@ -2116,13 +2322,11 @@ export default function App() {
             </h1>
 
             <p className="intro-copy">
-              A partida começa quando os dois jogadores
-              estiverem na sala.
+              A partida começa quando os dois jogadores estiverem na sala.
             </p>
           </div>
 
           <div className="lobby-card">
-
             {notice && (
               <div className="notice" role="status">
                 {notice}
@@ -2153,9 +2357,15 @@ export default function App() {
                     {index === 1 && <div className="versus">VS</div>}
 
                     <div
-                      className={`player-slot ${player?.is_ready ? 'player-ready' : ''}`}
+                      className={`player-slot ${
+                        player?.is_ready ? 'player-ready' : ''
+                      }`}
                     >
-                      <div className={`avatar-circle ${!player ? 'empty-avatar' : ''}`}>
+                      <div
+                        className={`avatar-circle ${
+                          !player ? 'empty-avatar' : ''
+                        }`}
+                      >
                         {player?.avatar_url ? (
                           <img
                             src={player.avatar_url}
@@ -2170,9 +2380,7 @@ export default function App() {
                       </div>
 
                       <strong>
-                        {player
-                          ? player.display_name
-                          : 'Aguardando...'}
+                        {player ? player.display_name : 'Aguardando...'}
                       </strong>
 
                       <span>
@@ -2200,19 +2408,11 @@ export default function App() {
 
             <div className="room-code-panel">
               <div>
-                <span className="card-kicker">
-                  CÓDIGO DA SALA
-                </span>
-
-                <div className="room-code">
-                  {activeCode}
-                </div>
+                <span className="card-kicker">CÓDIGO DA SALA</span>
+                <div className="room-code">{activeCode}</div>
               </div>
 
-              <button
-                className="copy-button"
-                onClick={copyRoomCode}
-              >
+              <button className="copy-button" onClick={copyRoomCode}>
                 <Copy size={17} />
                 {copied ? 'Copiado!' : 'Copiar código'}
               </button>
@@ -2221,12 +2421,24 @@ export default function App() {
             <div className="match-settings">
               <div>
                 <span>IDIOMA</span>
-                <strong>Francês|Inglês</strong>
+                <strong>Francês | Inglês</strong>
               </div>
 
               <div>
                 <span>MODO</span>
-                <strong>Duelo de tradução</strong>
+                <strong>{activeModeConfig.title}</strong>
+                {hostId === currentUserId && roomStatus === 'waiting' && (
+                  <button
+                    type="button"
+                    className="lobby-change-mode"
+                    onClick={() => {
+                      setModesReturnScreen('lobby');
+                      setScreen('modes');
+                    }}
+                  >
+                    Alterar modo
+                  </button>
+                )}
               </div>
 
               <div>
@@ -2282,12 +2494,10 @@ export default function App() {
             {roomStatus === 'playing' && (
               <div className="notice">
                 <Sparkles size={16} />
-                Partida iniciada! O próximo passo será implementar o duelo.
+                Partida iniciada! Entrando na arena...
               </div>
             )}
-
           </div>
-
         </section>
       )}
 
@@ -2296,7 +2506,7 @@ export default function App() {
           <div className="match-header">
             <div className="eyebrow">
               <Gamepad2 size={15} />
-              PARTIDA EM ANDAMENTO
+              PARTIDA EM ANDAMENTO • {activeModeConfig.title.toUpperCase()}
             </div>
 
             <h1>
@@ -2371,20 +2581,22 @@ export default function App() {
                 <>
                   <div className="eyebrow">
                     <Sparkles size={15} />
-                    CONFIGURAÇÃO DO DUELO
+                    CONFIGURAÇÃO DO DUELO • {activeModeConfig.title.toUpperCase()}
                   </div>
 
                   <h2>Qual idioma você quer praticar?</h2>
 
                   <p>
-                    Escolha seu idioma. Seu adversário poderá escolher
-                    francês ou inglês independentemente da sua escolha.
+                    Escolha seu idioma. Seu adversário poderá escolher francês
+                    ou inglês independentemente da sua escolha.
                   </p>
 
                   <div className="language-options">
                     <button
                       type="button"
-                      className={`language-option ${matchLanguage === 'en' ? 'selected' : ''}`}
+                      className={`language-option ${
+                        matchLanguage === 'en' ? 'selected' : ''
+                      }`}
                       onClick={() => chooseMatchLanguage('en')}
                       disabled={languageLoading}
                     >
@@ -2395,7 +2607,9 @@ export default function App() {
 
                     <button
                       type="button"
-                      className={`language-option ${matchLanguage === 'fr' ? 'selected' : ''}`}
+                      className={`language-option ${
+                        matchLanguage === 'fr' ? 'selected' : ''
+                      }`}
                       onClick={() => chooseMatchLanguage('fr')}
                       disabled={languageLoading}
                     >
@@ -2405,16 +2619,13 @@ export default function App() {
                     </button>
                   </div>
 
-                  {languageLoading && (
-                    <p>Salvando sua escolha...</p>
-                  )}
+                  {languageLoading && <p>Salvando sua escolha...</p>}
 
                   {matchLanguage && (
                     <p className="language-status">
-                      Seu idioma: {matchLanguage === 'fr' ? '🇫🇷 Francês' : '🇬🇧 Inglês'}
+                      Seu idioma:{' '}
+                      {matchLanguage === 'fr' ? '🇫🇷 Francês' : '🇬🇧 Inglês'}
                     </p>
-
-
                   )}
 
                   {matchLanguage && !opponentLanguage && (
@@ -2428,7 +2639,9 @@ export default function App() {
                     <div className="match-opponent-language">
                       Adversário escolheu:
                       <strong>
-                        {opponentLanguage === 'fr' ? ' 🇫🇷 Francês' : ' 🇬🇧 Inglês'}
+                        {opponentLanguage === 'fr'
+                          ? ' 🇫🇷 Francês'
+                          : ' 🇬🇧 Inglês'}
                       </strong>
                     </div>
                   )}
@@ -2441,7 +2654,7 @@ export default function App() {
                 <>
                   <div className="eyebrow">
                     <Sparkles size={15} />
-                    DESAFIO DE TRADUÇÃO
+                    {activeModeConfig.challengeEyebrow}
                   </div>
 
                   {!activeRoundId && !roundEvaluation && (
@@ -2449,8 +2662,9 @@ export default function App() {
                       <h2>Prepare-se para jogar! 🎯</h2>
 
                       <p>
-                        Cada jogador recebe seu próprio desafio.
-                        As respostas acontecem simultaneamente!
+                        Modo ativo: <strong>{activeModeConfig.title}</strong>.
+                        Cada jogador recebe seu próprio desafio e as respostas
+                        acontecem simultaneamente!
                       </p>
 
                       <button
@@ -2481,11 +2695,15 @@ export default function App() {
                         />
                       )}
 
-                      <h2>Traduza a frase abaixo:</h2>
+                      <h2>{activeModeConfig.challengeHeading}</h2>
 
-                      <div className="round-original-text">
-                        {originalText}
-                      </div>
+                      {activeModeConfig.challengeSubheading && (
+                        <p className="mode-challenge-helper">
+                          {activeModeConfig.challengeSubheading}
+                        </p>
+                      )}
+
+                      <div className="round-original-text">{originalText}</div>
 
                       {roundReady && !roundEvaluation && (
                         <div className="hint-module">
@@ -2494,10 +2712,19 @@ export default function App() {
                             className="hint-trigger"
                             aria-expanded={hintPanelOpen}
                             onClick={() => setHintPanelOpen((open) => !open)}
-                            disabled={hintLoading || answerLoading || remainingSeconds === 0 || Boolean(hintData)}
+                            disabled={
+                              hintLoading ||
+                              answerLoading ||
+                              remainingSeconds === 0 ||
+                              Boolean(hintData)
+                            }
                           >
                             <Lightbulb size={19} />
-                            {hintLoading ? 'Gerando dica com IA...' : hintData ? 'Dica já utilizada' : 'Preciso de uma dica da IA'}
+                            {hintLoading
+                              ? 'Gerando dica com IA...'
+                              : hintData
+                                ? 'Dica já utilizada'
+                                : 'Preciso de uma dica da IA'}
                             {!hintData && <ChevronDown size={17} />}
                           </button>
 
@@ -2505,26 +2732,47 @@ export default function App() {
                             <div className="hint-message" role="status">
                               <strong>Dica da IA</strong>
                               <p>{hintData.hint_text}</p>
-                              <small>−{hintData.penalty_points} {hintData.penalty_points === 1 ? 'ponto' : 'pontos'} no placar</small>
+                              <small>
+                                −{hintData.penalty_points}{' '}
+                                {hintData.penalty_points === 1
+                                  ? 'ponto'
+                                  : 'pontos'}{' '}
+                                no placar
+                              </small>
                             </div>
                           ) : hintPanelOpen ? (
                             <div className="hint-options">
-                              <button type="button" onClick={() => void requestHint('simple')} disabled={hintLoading}>
+                              <button
+                                type="button"
+                                onClick={() => void requestHint('simple')}
+                                disabled={hintLoading}
+                              >
                                 <strong>💡 Simples</strong>
                                 <span>Uma orientação leve</span>
                                 <small>−1 ponto</small>
                               </button>
-                              <button type="button" onClick={() => void requestHint('medium')} disabled={hintLoading}>
+                              <button
+                                type="button"
+                                onClick={() => void requestHint('medium')}
+                                disabled={hintLoading}
+                              >
                                 <strong>🧠 Média</strong>
                                 <span>Vocabulário ou gramática</span>
                                 <small>−3 pontos</small>
                               </button>
-                              <button type="button" onClick={() => void requestHint('extreme')} disabled={hintLoading}>
+                              <button
+                                type="button"
+                                onClick={() => void requestHint('extreme')}
+                                disabled={hintLoading}
+                              >
                                 <strong>✨ Extrema</strong>
                                 <span>Ajuda bem detalhada</span>
                                 <small>−5 pontos</small>
                               </button>
-                              <p>Uma dica por rodada. O desconto é aplicado quando a dica é gerada.</p>
+                              <p>
+                                Uma dica por rodada. O desconto é aplicado
+                                quando a dica é gerada.
+                              </p>
                             </div>
                           ) : null}
                         </div>
@@ -2534,8 +2782,9 @@ export default function App() {
                         <div className="match-waiting">
                           <span className="waiting-indicator" />
                           <p>
-                            Aguardando seu adversário gerar o desafio.
-                            O cronômetro começará quando os dois estiverem prontos.
+                            Aguardando seu adversário gerar o desafio. O
+                            cronômetro começará quando os dois estiverem
+                            prontos.
                           </p>
                         </div>
                       )}
@@ -2545,9 +2794,15 @@ export default function App() {
                           <textarea
                             className="translation-input"
                             value={userAnswer}
-                            onChange={(event) => setUserAnswer(event.target.value)}
-                            placeholder="Digite sua tradução..."
-                            disabled={answerLoading || hintLoading || remainingSeconds === 0}
+                            onChange={(event) =>
+                              setUserAnswer(event.target.value)
+                            }
+                            placeholder={activeModeConfig.inputPlaceholder}
+                            disabled={
+                              answerLoading ||
+                              hintLoading ||
+                              remainingSeconds === 0
+                            }
                             rows={4}
                           />
 
@@ -2562,7 +2817,9 @@ export default function App() {
                               remainingSeconds === 0
                             }
                           >
-                            {answerLoading ? 'Avaliando resposta...' : 'Enviar resposta'}
+                            {answerLoading
+                              ? 'Avaliando resposta...'
+                              : 'Enviar resposta'}
                           </button>
                         </>
                       )}
@@ -2582,14 +2839,15 @@ export default function App() {
                           </div>
                           {hintData && (
                             <p className="hint-penalty-note">
-                              Dica usada nesta rodada: −{hintData.penalty_points} pontos no placar total.
+                              Dica usada nesta rodada: −{hintData.penalty_points}{' '}
+                              pontos no placar total.
                             </p>
                           )}
 
                           <p>{roundEvaluation.feedback}</p>
 
-                          <div>
-                            <strong>Sua resposta:</strong>
+                          <div className="is-answer">
+                            <strong>{activeModeConfig.answerLabel}</strong>
                             <p>
                               {roundEvaluation.was_timeout
                                 ? 'Você não enviou uma resposta a tempo.'
@@ -2597,19 +2855,22 @@ export default function App() {
                             </p>
                           </div>
 
-                          <div>
-                            <strong>Tradução corrigida:</strong>
+                          <div className="is-correction">
+                            <strong>{activeModeConfig.correctionLabel}</strong>
                             <p>{roundEvaluation.corrected_answer}</p>
                           </div>
 
-                          <div>
-                            <strong>Explicação gramatical:</strong>
+                          <div className="is-explanation">
+                            <strong>{activeModeConfig.explanationLabel}</strong>
                             <p>{roundEvaluation.grammar_explanation}</p>
                           </div>
 
-                          {roundEvaluation.alternative_translations.length > 0 && (
+                          {roundEvaluation.alternative_translations.length >
+                            0 && (
                             <div>
-                              <strong>Outras traduções possíveis:</strong>
+                              <strong>
+                                {activeModeConfig.alternativesLabel}
+                              </strong>
                               <ul>
                                 {roundEvaluation.alternative_translations.map(
                                   (translation, index) => (
@@ -2628,8 +2889,8 @@ export default function App() {
                           ) : roundCompleted ? (
                             <div className="match-next-turn">
                               <p>
-                                Os dois jogadores concluíram a rodada!
-                                A próxima já está liberada.
+                                Os dois jogadores concluíram a rodada! A
+                                próxima já está liberada.
                               </p>
 
                               <button
@@ -2658,18 +2919,18 @@ export default function App() {
                 </>
               )}
 
-              {notice && (
-                <p className="error-message">{notice}</p>
-              )}
+              {notice && <p className="error-message">{notice}</p>}
             </div>
           </div>
 
-          {/* ADICIONE O MODAL AQUI */}
           {matchFinished && (
             <VictoryScreen
               myScore={myScore}
               opponentScore={opponentScore}
-              opponentName={members.find((member) => member.user_id !== currentUserId)?.display_name || 'Adversário'}
+              opponentName={
+                members.find((member) => member.user_id !== currentUserId)
+                  ?.display_name || 'Adversário'
+              }
               onLeave={leaveRoom}
             />
           )}
