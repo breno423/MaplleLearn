@@ -61,7 +61,7 @@ const GAME_MODES: GameModeConfig[] = [
     title: 'Duelo de Tradução',
     badge: 'CLÁSSICO • 1V1',
     accent: 'violet',
-    imageUrl: '/modes/duelo.jpg',
+    imageUrl: '/modes/duelo.jpeg',
     tagline: 'Precisão e vocabulário sob pressão.',
     description:
       'Receba frases reais em português e traduza com naturalidade para o francês ou inglês antes que o cronômetro zere.',
@@ -82,7 +82,7 @@ const GAME_MODES: GameModeConfig[] = [
     title: 'Caça-Erros Gramatical',
     badge: 'NOVO • DETETIVE',
     accent: 'gold',
-    imageUrl: '/modes/caca-erros.jpg',
+    imageUrl: '/modes/caca-erros.jpeg',
     tagline: 'Encontre e corrija armadilhas reais do idioma.',
     description:
       'A IA apresenta uma frase no idioma escolhido com erros ocultos de conjugação, concordância ou falsos cognatos. Reescreva-a sem falhas.',
@@ -105,7 +105,7 @@ const GAME_MODES: GameModeConfig[] = [
     title: 'Resposta em Contexto',
     badge: 'NOVO • CONVERSAÇÃO',
     accent: 'green',
-    imageUrl: '/modes/contexto.jpg',
+    imageUrl: '/modes/contexto.jpeg',
     tagline: 'Pense e responda como em uma conversa real.',
     description:
       'Enfrente situações do cotidiano — entrevistas, viagens, cafés ou trabalho — respondendo à fala de um interlocutor no idioma escolhido.',
