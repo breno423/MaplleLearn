@@ -33,12 +33,12 @@ import FriendsPanel from './components/friends/FriendsPanel';
 import VictoryScreen from './components/match/VictoryScreen';
 
 export type GameModeId = 'translation' | 'error_hunt' | 'context_reply';
-
 interface GameModeConfig {
   id: GameModeId;
   title: string;
   badge: string;
   accent: 'violet' | 'gold' | 'green';
+  imageUrl: string;
   tagline: string;
   description: string;
   roundsLabel: string;
@@ -61,6 +61,7 @@ const GAME_MODES: GameModeConfig[] = [
     title: 'Duelo de Tradução',
     badge: 'CLÁSSICO • 1V1',
     accent: 'violet',
+    imageUrl: '/modes/duelo.jpg',
     tagline: 'Precisão e vocabulário sob pressão.',
     description:
       'Receba frases reais em português e traduza com naturalidade para o francês ou inglês antes que o cronômetro zere.',
@@ -81,6 +82,7 @@ const GAME_MODES: GameModeConfig[] = [
     title: 'Caça-Erros Gramatical',
     badge: 'NOVO • DETETIVE',
     accent: 'gold',
+    imageUrl: '/modes/caca-erros.jpg',
     tagline: 'Encontre e corrija armadilhas reais do idioma.',
     description:
       'A IA apresenta uma frase no idioma escolhido com erros ocultos de conjugação, concordância ou falsos cognatos. Reescreva-a sem falhas.',
@@ -103,6 +105,7 @@ const GAME_MODES: GameModeConfig[] = [
     title: 'Resposta em Contexto',
     badge: 'NOVO • CONVERSAÇÃO',
     accent: 'green',
+    imageUrl: '/modes/contexto.jpg',
     tagline: 'Pense e responda como em uma conversa real.',
     description:
       'Enfrente situações do cotidiano — entrevistas, viagens, cafés ou trabalho — respondendo à fala de um interlocutor no idioma escolhido.',
@@ -2108,9 +2111,15 @@ export default function App() {
               </p>
 
               <div className="selected-mode-banner">
-                <div className="selected-mode-info">
-                  <span>MODO SELECIONADO</span>
-                  <strong>{activeModeConfig.title}</strong>
+                <div className="selected-mode-preview">
+                  <img
+                    src={activeModeConfig.imageUrl}
+                    alt={activeModeConfig.title}
+                  />
+                  <div className="selected-mode-info">
+                    <span>MODO SELECIONADO</span>
+                    <strong>{activeModeConfig.title}</strong>
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -2235,57 +2244,74 @@ export default function App() {
                   className={`mode-card is-${gameMode.accent} ${
                     isSelected ? 'is-selected' : ''
                   }`}
+                  onClick={() => setSelectedGameMode(gameMode.id)}
                 >
-                  <div className="mode-card-top">
-                    <div className={`mode-card-icon is-${gameMode.accent}`}>
-                      {renderModeIcon(gameMode.id, 24)}
-                    </div>
+                  <div className="mode-card-banner">
+                    <img
+                      src={gameMode.imageUrl}
+                      alt={gameMode.title}
+                      loading="lazy"
+                    />
+                    <div className="mode-card-banner-fade" />
+
                     <span className={`mode-badge is-${gameMode.accent}`}>
                       {gameMode.badge}
                     </span>
+
+                    <div className={`mode-card-icon is-${gameMode.accent}`}>
+                      {renderModeIcon(gameMode.id, 21)}
+                    </div>
                   </div>
 
-                  <h2>{gameMode.title}</h2>
-                  <p className="mode-tagline">{gameMode.tagline}</p>
-                  <p className="mode-description">{gameMode.description}</p>
+                  <div className="mode-card-body">
+                    <h2>{gameMode.title}</h2>
+                    <p className="mode-tagline">{gameMode.tagline}</p>
+                    <p className="mode-description">{gameMode.description}</p>
 
-                  <div className="mode-example">
-                    <span>EXEMPLO DE RODADA</span>
-                    <p className="mode-example-prompt">{gameMode.examplePrompt}</p>
-                    <small>
-                      <strong>Resposta esperada:</strong> {gameMode.exampleAnswer}
-                    </small>
+                    <div className="mode-example">
+                      <span>EXEMPLO DE RODADA</span>
+                      <p className="mode-example-prompt">
+                        {gameMode.examplePrompt}
+                      </p>
+                      <small>
+                        <strong>Resposta esperada:</strong>{' '}
+                        {gameMode.exampleAnswer}
+                      </small>
+                    </div>
+
+                    <div className="mode-specs">
+                      <span>
+                        <Clock size={14} /> {gameMode.roundsLabel}
+                      </span>
+                      <span>
+                        <Sparkles size={14} /> {gameMode.scoringLabel}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      className={`submit-button mode-select-button ${
+                        gameMode.accent === 'gold'
+                          ? 'secondary-submit'
+                          : gameMode.accent === 'green'
+                            ? 'green-submit'
+                            : ''
+                      }`}
+                      disabled={loading}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleSelectModeFromScreen(gameMode.id);
+                      }}
+                    >
+                      {isSelected ? <CheckCircle2 size={18} /> : null}
+                      {loading && isSelected
+                        ? 'Preparando...'
+                        : modesReturnScreen === 'lobby'
+                          ? 'Aplicar modo na sala'
+                          : 'Jogar este modo'}
+                      <ArrowRight size={18} />
+                    </button>
                   </div>
-
-                  <div className="mode-specs">
-                    <span>
-                      <Clock size={14} /> {gameMode.roundsLabel}
-                    </span>
-                    <span>
-                      <Sparkles size={14} /> {gameMode.scoringLabel}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    className={`submit-button mode-select-button ${
-                      gameMode.accent === 'gold'
-                        ? 'secondary-submit'
-                        : gameMode.accent === 'green'
-                          ? 'green-submit'
-                          : ''
-                    }`}
-                    disabled={loading}
-                    onClick={() => void handleSelectModeFromScreen(gameMode.id)}
-                  >
-                    {isSelected ? <CheckCircle2 size={18} /> : null}
-                    {loading && isSelected
-                      ? 'Preparando...'
-                      : modesReturnScreen === 'lobby'
-                        ? 'Aplicar modo na sala'
-                        : 'Jogar este modo'}
-                    <ArrowRight size={18} />
-                  </button>
                 </article>
               );
             })}

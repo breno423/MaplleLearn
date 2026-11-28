@@ -2260,7 +2260,6 @@ footer {
   .hint-options { grid-template-columns: 1fr; }
   .hint-options > button { min-height: 95px; }
 }
-
 /* =====================================================
    TELA DE MODOS DE JOGO
 ===================================================== */
@@ -2296,12 +2295,13 @@ footer {
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
+  transition: background 0.2s, border-color 0.2s, transform 0.2s var(--ease);
 }
 
 .modes-open-button:hover {
   background: rgba(242, 198, 109, 0.2);
-  border-color: rgba(242, 198, 109, 0.6);
+  border-color: rgba(242, 198, 109, 0.65);
+  transform: translateY(-1px);
 }
 
 .selected-mode-banner {
@@ -2309,17 +2309,34 @@ footer {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 15px;
+  padding: 10px 14px;
   margin-top: 16px;
-  border-radius: 12px;
-  background: rgba(33, 23, 47, 0.65);
+  border-radius: 14px;
+  background: rgba(24, 16, 36, 0.68);
   border: 1px solid var(--line);
+}
+
+.selected-mode-preview {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.selected-mode-preview img {
+  width: 56px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid rgba(199, 169, 245, 0.3);
+  flex-shrink: 0;
 }
 
 .selected-mode-info {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
+  min-width: 0;
 }
 
 .selected-mode-info span {
@@ -2332,6 +2349,9 @@ footer {
 .selected-mode-info strong {
   color: var(--text);
   font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .change-mode-link,
@@ -2344,6 +2364,7 @@ footer {
   padding: 0;
   text-align: left;
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .change-mode-link:hover,
@@ -2354,108 +2375,164 @@ footer {
 }
 
 .modes-workspace {
-  max-width: 1160px;
+  max-width: 1180px;
 }
 
 .modes-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px;
+  gap: 24px;
   align-items: stretch;
 }
 
 .mode-card {
+  --mode-glow: rgba(185, 156, 233, 0.38);
+  --mode-border: var(--lilac);
+
+  position: relative;
   display: flex;
   flex-direction: column;
-  padding: 28px 26px 24px;
+  overflow: hidden;
   border-radius: var(--r-lg);
   border: 1px solid var(--line-strong);
-  background: linear-gradient(155deg, var(--surface-hi), #2b1f3b 82%);
+  background: linear-gradient(160deg, var(--surface-hi), #281c37 82%);
   box-shadow: var(--shadow-card);
-  transition: transform 0.28s var(--ease), border-color 0.28s, box-shadow 0.28s;
+  cursor: pointer;
+  transition:
+    transform 0.32s var(--ease),
+    border-color 0.32s var(--ease),
+    box-shadow 0.32s var(--ease);
+}
+
+.mode-card.is-gold {
+  --mode-glow: rgba(242, 198, 109, 0.34);
+  --mode-border: var(--gold);
+}
+
+.mode-card.is-green {
+  --mode-glow: rgba(130, 220, 174, 0.34);
+  --mode-border: var(--green);
 }
 
 .mode-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(199, 169, 245, 0.55);
+  transform: translateY(-6px);
+  border-color: var(--mode-border);
+  box-shadow:
+    0 26px 65px rgba(12, 7, 24, 0.65),
+    0 0 32px -6px var(--mode-glow);
 }
 
 .mode-card.is-selected {
-  border-color: var(--lilac);
+  border-color: var(--mode-border);
   box-shadow:
-    0 0 0 2px rgba(196, 169, 255, 0.24),
-    var(--shadow-card);
+    0 0 0 2px color-mix(in srgb, var(--mode-border) 45%, transparent),
+    0 24px 60px rgba(12, 7, 24, 0.6),
+    0 0 28px -6px var(--mode-glow);
 }
 
-.mode-card.is-gold.is-selected {
-  border-color: var(--gold);
-  box-shadow:
-    0 0 0 2px rgba(242, 198, 109, 0.24),
-    var(--shadow-card);
+/* Banner 16:9 com a ilustração do Maplle */
+.mode-card-banner {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #160f24;
+  clip-path: inset(0 0 -24px 0);
 }
 
-.mode-card.is-green.is-selected {
-  border-color: var(--green);
-  box-shadow:
-    0 0 0 2px rgba(130, 220, 174, 0.24),
-    var(--shadow-card);
+.mode-card-banner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.5s var(--ease), filter 0.35s var(--ease);
 }
 
-.mode-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 18px;
+.mode-card:hover .mode-card-banner img {
+  transform: scale(1.06);
+  filter: brightness(1.06);
 }
 
-.mode-card-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 15px;
-  display: grid;
-  place-items: center;
-  color: #21172f;
-  background: linear-gradient(145deg, #c9afee, #a78bdb);
+.mode-card-banner-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(22, 15, 36, 0.12) 0%,
+    rgba(22, 15, 36, 0) 45%,
+    rgba(48, 35, 63, 0.96) 100%
+  );
+  pointer-events: none;
 }
 
-.mode-card-icon.is-gold {
-  color: var(--gold);
-  background: rgba(242, 198, 109, 0.14);
-  border: 1px solid rgba(242, 198, 109, 0.4);
-}
-
-.mode-card-icon.is-green {
-  color: var(--green);
-  background: rgba(130, 220, 174, 0.14);
-  border: 1px solid rgba(130, 220, 174, 0.4);
-}
-
+/* Badge no canto superior direito da imagem */
 .mode-badge {
-  padding: 5px 10px;
+  position: absolute;
+  top: 13px;
+  right: 13px;
+  z-index: 2;
+  padding: 5px 11px;
   border-radius: 999px;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1px;
-  color: #dccbfb;
-  background: rgba(167, 139, 250, 0.14);
-  border: 1px solid rgba(196, 169, 255, 0.28);
+  color: #efe6ff;
+  background: rgba(25, 16, 40, 0.78);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(196, 169, 255, 0.35);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
 }
 
 .mode-badge.is-gold {
-  color: #f7d588;
-  background: rgba(242, 198, 109, 0.14);
-  border-color: rgba(242, 198, 109, 0.35);
+  color: #f9dc98;
+  border-color: rgba(242, 198, 109, 0.45);
 }
 
 .mode-badge.is-green {
-  color: #9ae8bf;
-  background: rgba(130, 220, 174, 0.14);
-  border-color: rgba(130, 220, 174, 0.35);
+  color: #a4f0c8;
+  border-color: rgba(130, 220, 174, 0.45);
 }
 
-.mode-card h2 {
-  font-size: 23px;
+/* Ícone flutuante sobrepondo a base da imagem */
+.mode-card-icon {
+  position: absolute;
+  left: 24px;
+  bottom: -18px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  color: #1f1430;
+  background: linear-gradient(145deg, #d3bbf7, #a78bdb);
+  border: 2px solid #352746;
+  box-shadow: 0 10px 22px rgba(14, 9, 26, 0.55);
+  transition: transform 0.3s var(--ease);
+}
+
+.mode-card:hover .mode-card-icon {
+  transform: scale(1.08) rotate(-3deg);
+}
+
+.mode-card-icon.is-gold {
+  color: #261b08;
+  background: linear-gradient(145deg, #f9dc96, #e5b248);
+}
+
+.mode-card-icon.is-green {
+  color: #0b2619;
+  background: linear-gradient(145deg, #a2f0c7, #63c795);
+}
+
+.mode-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 28px 24px 24px;
+}
+
+.mode-card-body h2 {
+  font-size: 22px;
   margin: 0 0 6px;
 }
 
@@ -2476,9 +2553,14 @@ footer {
 .mode-example {
   padding: 13px 14px;
   border-radius: 13px;
-  background: rgba(24, 16, 36, 0.62);
+  background: rgba(21, 14, 33, 0.66);
   border: 1px solid var(--line-soft);
   margin-bottom: 16px;
+  transition: border-color 0.25s;
+}
+
+.mode-card:hover .mode-example {
+  border-color: rgba(199, 169, 245, 0.22);
 }
 
 .mode-example span {
@@ -2557,6 +2639,8 @@ footer {
 @media (max-width: 980px) {
   .modes-grid {
     grid-template-columns: 1fr;
+    max-width: 540px;
+    margin: 0 auto;
   }
 }
 
@@ -2569,5 +2653,9 @@ footer {
   .rooms-toolbar-actions .friends-open-button {
     flex: 1;
     justify-content: center;
+  }
+  .selected-mode-banner {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
