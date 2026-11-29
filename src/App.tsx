@@ -2146,13 +2146,15 @@ export default function App() {
                     }
                   }}
                 >
-                  <div className="mode-card-banner">
-                    <img
-                      src={gameMode.imageUrl}
-                      alt={gameMode.title}
-                      loading="lazy"
-                    />
-                    <div className="mode-card-banner-fade" />
+                 <div className="mode-card-banner">
+                    <div className="mode-card-media">
+                      <img
+                        src={gameMode.imageUrl}
+                        alt={gameMode.title}
+                        loading="lazy"
+                      />
+                      <div className="mode-card-banner-fade" />
+                    </div>
 
                     <span className={`mode-badge is-${gameMode.accent}`}>
                       {gameMode.badge}
