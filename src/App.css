@@ -3296,3 +3296,292 @@ footer {
     align-items: flex-start;
   }
 }
+
+/* =====================================================
+   BOTÃO "+" NO AVATAR VAZIO DO LOBBY E MODAL DE CONVITE
+===================================================== */
+
+.invitable-avatar {
+  position: relative;
+  cursor: pointer;
+  border: 2px dashed rgba(185, 156, 233, 0.45);
+  transition: transform 0.2s var(--ease), border-color 0.2s, background 0.2s,
+    box-shadow 0.2s;
+}
+
+.invitable-avatar:hover {
+  transform: scale(1.06);
+  border-color: var(--gold);
+  background: rgba(167, 139, 250, 0.16);
+  box-shadow: 0 0 0 6px rgba(242, 198, 109, 0.14);
+}
+
+.avatar-plus-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #f2c66d, #e0a73b);
+  color: #1c1326;
+  border: 2px solid #241b35;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  transition: transform 0.2s var(--ease);
+}
+
+.invitable-avatar:hover .avatar-plus-badge {
+  transform: scale(1.12) rotate(90deg);
+}
+
+/* Modal de lista de amigos para convidar */
+.invite-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(12, 8, 22, 0.74);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.invite-modal-card {
+  width: 100%;
+  max-width: 440px;
+  background: #231a34;
+  border: 1px solid var(--line-strong);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.invite-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.invite-modal-header h2 {
+  margin: 4px 0 0;
+  font-size: 21px;
+  color: var(--text);
+}
+
+.invite-modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.invite-modal-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.invite-search-wrap {
+  margin: 0;
+}
+
+.invite-friends-list {
+  max-height: 290px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+
+.invite-friend-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(18, 12, 30, 0.65);
+  border: 1px solid var(--line-soft);
+}
+
+.invite-friend-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.invite-friend-info img,
+.invite-friend-fallback {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--line-strong);
+}
+
+.invite-friend-fallback {
+  display: grid;
+  place-items: center;
+  background: rgba(167, 139, 250, 0.14);
+  color: var(--lilac);
+}
+
+.invite-friend-info div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.invite-friend-info strong {
+  font-size: 13.5px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.invite-friend-info span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.invite-send-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.15s, filter 0.15s;
+}
+
+.invite-send-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+
+.invite-send-btn.is-sent {
+  background: rgba(57, 124, 99, 0.35);
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  color: #86efac;
+  cursor: default;
+}
+
+.invite-empty-state {
+  text-align: center;
+  padding: 22px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+/* Toast flutuante de convite recebido */
+.room-invite-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 95;
+  width: min(360px, calc(100vw - 32px));
+  background: #241b36;
+  border: 1px solid rgba(242, 198, 109, 0.45);
+  border-radius: 18px;
+  padding: 15px 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.room-invite-toast-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.room-invite-toast-top img {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--gold);
+  flex-shrink: 0;
+}
+
+.room-invite-toast-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.room-invite-toast-text strong {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.room-invite-toast-text small {
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.room-invite-toast-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 8px;
+}
+
+.invite-decline-btn,
+.invite-accept-btn {
+  height: 38px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.invite-decline-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+}
+
+.invite-decline-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.invite-accept-btn {
+  border: none;
+  background: linear-gradient(135deg, #f2c66d, #d99b26);
+  color: #1b1226;
+}
+
+.invite-accept-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}

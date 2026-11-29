@@ -28,6 +28,10 @@ import {
   CheckCircle2,
   Volume2,
   VolumeX,
+  Send,
+  Check,
+  X,
+  Search,
 } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { soundEffects } from './lib/sound';
@@ -413,6 +417,30 @@ export default function App() {
 
   const [matchFinished, setMatchFinished] = useState(false);
 
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [inviteFriendsList, setInviteFriendsList] = useState<
+    {
+      id: string;
+      display_name: string;
+      username: string;
+      avatar_url: string | null;
+    }[]
+  >([]);
+  const [inviteFriendsLoading, setInviteFriendsLoading] = useState(false);
+  const [inviteSearch, setInviteSearch] = useState('');
+  const [sentInviteIds, setSentInviteIds] = useState<Record<string, boolean>>({});
+  const [sendingInviteTo, setSendingInviteTo] = useState<string | null>(null);
+  const [incomingInvite, setIncomingInvite] = useState<{
+    id: string;
+    room_id: string;
+    room_code: string;
+    game_mode: GameModeId;
+    sender_id: string;
+    sender_name: string;
+    sender_avatar: string | null;
+  } | null>(null);
+  const [acceptingInvite, setAcceptingInvite] = useState(false);
+
   useEffect(() => {
     if (!roundEvaluation) return;
 
@@ -428,6 +456,233 @@ export default function App() {
       soundEffects.play('roundNeutral');
     }
   }, [roundEvaluation, activeMatchId, currentRound]);
+
+  useEffect(() => {
+    if (!currentUserId || screen === 'login') {
+      setIncomingInvite(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function showInviteFromRow(row: {
+      id: string;
+      room_id: string;
+      room_code: string;
+      game_mode: string;
+      sender_id: string;
+    }) {
+      if (row.room_id === activeRoomId) return;
+
+      const { data: senderProfile } = await supabase
+        .from('profiles')
+        .select('display_name, avatar_url')
+        .eq('id', row.sender_id)
+        .maybeSingle();
+
+      if (cancelled) return;
+
+      soundEffects.play('joinRoom');
+      setIncomingInvite({
+        id: row.id,
+        room_id: row.room_id,
+        room_code: row.room_code,
+        game_mode:
+          row.game_mode in GAME_MODES_MAP
+            ? (row.game_mode as GameModeId)
+            : 'translation',
+        sender_id: row.sender_id,
+        sender_name: senderProfile?.display_name || 'Um amigo',
+        sender_avatar: senderProfile?.avatar_url ?? null,
+      });
+    }
+
+    const channel = supabase
+      .channel(`room-invites-${currentUserId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'room_invites',
+          filter: `receiver_id=eq.${currentUserId}`,
+        },
+        (payload) => {
+          const newInvite = payload.new as {
+            id: string;
+            room_id: string;
+            room_code: string;
+            game_mode: string;
+            sender_id: string;
+            status: string;
+          };
+          if (newInvite.status === 'pending') {
+            void showInviteFromRow(newInvite);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      void supabase.removeChannel(channel);
+    };
+  }, [currentUserId, screen, activeRoomId]);
+
+  async function openInviteModal() {
+    if (!currentUserId || !activeRoomId) return;
+
+    soundEffects.play('click');
+    setInviteSearch('');
+    setSentInviteIds({});
+    setInviteModalOpen(true);
+    setInviteFriendsLoading(true);
+
+    try {
+      let friendIds: string[] = [];
+
+      const { data: friendships, error: friendshipsError } = await supabase
+        .from('friendships')
+        .select('requester_id, addressee_id')
+        .or(`requester_id.eq.${currentUserId},addressee_id.eq.${currentUserId}`)
+        .eq('status', 'accepted');
+
+      if (!friendshipsError && friendships) {
+        friendIds = friendships.map((row) =>
+          row.requester_id === currentUserId ? row.addressee_id : row.requester_id
+        );
+      } else {
+        const { data: friendsAlt } = await supabase
+          .from('friends')
+          .select('user_id, friend_id')
+          .or(`user_id.eq.${currentUserId},friend_id.eq.${currentUserId}`)
+          .eq('status', 'accepted');
+
+        if (friendsAlt) {
+          friendIds = friendsAlt.map((row) =>
+            row.user_id === currentUserId ? row.friend_id : row.user_id
+          );
+        }
+      }
+
+      const uniqueIds = Array.from(new Set(friendIds)).filter(
+        (id) => id && !members.some((m) => m.user_id === id)
+      );
+
+      if (uniqueIds.length === 0) {
+        setInviteFriendsList([]);
+        return;
+      }
+
+      const { data: profilesData, error: profilesError } = await supabase
+        .from('profiles')
+        .select('id, display_name, username, avatar_url')
+        .in('id', uniqueIds);
+
+      if (profilesError) throw profilesError;
+
+      setInviteFriendsList(
+        (profilesData || []).map((item) => ({
+          id: item.id,
+          display_name: item.display_name || 'Jogador',
+          username: item.username || '',
+          avatar_url: item.avatar_url ?? null,
+        }))
+      );
+    } catch (error) {
+      console.error('Erro ao carregar amigos para convite:', error);
+      setInviteFriendsList([]);
+    } finally {
+      setInviteFriendsLoading(false);
+    }
+  }
+
+  async function sendRoomInvite(friendId: string) {
+    if (!currentUserId || !activeRoomId || !activeCode || sendingInviteTo) return;
+
+    soundEffects.play('click');
+    setSendingInviteTo(friendId);
+
+    try {
+      const { error } = await supabase.from('room_invites').insert({
+        room_id: activeRoomId,
+        room_code: activeCode,
+        game_mode: selectedGameMode,
+        sender_id: currentUserId,
+        receiver_id: friendId,
+        status: 'pending',
+      });
+
+      if (error) throw error;
+
+      soundEffects.play('success');
+      setSentInviteIds((prev) => ({ ...prev, [friendId]: true }));
+    } catch (error) {
+      soundEffects.play('error');
+      console.error('Erro ao enviar convite:', error);
+      setNotice('Não foi possível enviar o convite para este amigo.');
+    } finally {
+      setSendingInviteTo(null);
+    }
+  }
+
+  async function declineIncomingInvite() {
+    if (!incomingInvite) return;
+    soundEffects.play('click');
+    const inviteId = incomingInvite.id;
+    setIncomingInvite(null);
+    await supabase
+      .from('room_invites')
+      .update({ status: 'declined' })
+      .eq('id', inviteId);
+  }
+
+  async function acceptIncomingInvite() {
+    if (!incomingInvite || acceptingInvite) return;
+    soundEffects.play('joinRoom');
+    setAcceptingInvite(true);
+    setNotice('');
+
+    const invite = incomingInvite;
+
+    try {
+      await supabase
+        .from('room_invites')
+        .update({ status: 'accepted' })
+        .eq('id', invite.id);
+
+      if (activeRoomId && activeRoomId !== invite.room_id) {
+        await supabase.rpc('leave_room', { p_room_id: activeRoomId });
+      }
+
+      const { data, error } = await supabase.rpc('join_room', {
+        p_code: invite.room_code,
+      });
+
+      if (error) throw error;
+
+      const room = data as { room_id: string; code: string };
+      setIncomingInvite(null);
+      setActiveRoomId(room.room_id);
+      setActiveCode(room.code);
+      setSelectedGameMode(invite.game_mode);
+      setIsReady(false);
+      setMembers([]);
+      setRoomStatus('waiting');
+      setScreen('lobby');
+      await refreshLobby(room.room_id);
+    } catch (error) {
+      soundEffects.play('error');
+      setIncomingInvite(null);
+      setNotice(
+        error instanceof Error
+          ? error.message
+          : 'A sala não está mais disponível.'
+      );
+    } finally {
+      setAcceptingInvite(false);
+    }
+  }
 
   async function loadUserProfile(user: {
     id: string;
@@ -2586,23 +2841,34 @@ export default function App() {
                         player?.is_ready ? 'player-ready' : ''
                       }`}
                     >
-                      <div
-                        className={`avatar-circle ${
-                          !player ? 'empty-avatar' : ''
-                        }`}
-                      >
-                        {player?.avatar_url ? (
-                          <img
-                            src={player.avatar_url}
-                            alt={`Foto de ${player.display_name}`}
-                            className="player-avatar-image"
-                          />
-                        ) : isHost ? (
-                          <Crown size={29} />
-                        ) : (
+                     {!player ? (
+                        <button
+                          type="button"
+                          className="avatar-circle empty-avatar invitable-avatar"
+                          onClick={() => void openInviteModal()}
+                          title="Convidar amigo para a sala"
+                          aria-label="Convidar amigo para a sala"
+                        >
                           <UserRound size={27} />
-                        )}
-                      </div>
+                          <span className="avatar-plus-badge">
+                            <Plus size={13} strokeWidth={3} />
+                          </span>
+                        </button>
+                      ) : (
+                        <div className="avatar-circle">
+                          {player.avatar_url ? (
+                            <img
+                              src={player.avatar_url}
+                              alt={`Foto de ${player.display_name}`}
+                              className="player-avatar-image"
+                            />
+                          ) : isHost ? (
+                            <Crown size={29} />
+                          ) : (
+                            <UserRound size={27} />
+                          )}
+                        </div>
+                      )}
 
                       <strong>
                         {player ? player.display_name : 'Aguardando...'}
@@ -3167,11 +3433,195 @@ export default function App() {
             />
           )}
         </section>
+
+        
+      )}
+
+      {/* Modal de Convite de Amigos na Sala */}
+      {inviteModalOpen && screen === 'lobby' && (
+        <div
+          className="invite-modal-backdrop"
+          onClick={() => setInviteModalOpen(false)}
+        >
+          <div
+            className="invite-modal-card"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="invite-modal-title"
+          >
+            <div className="invite-modal-header">
+              <div>
+                <span className="card-kicker">
+                  SALA {activeCode} • {activeModeConfig.title.toUpperCase()}
+                </span>
+                <h2 id="invite-modal-title">Convidar amigo</h2>
+              </div>
+
+              <button
+                type="button"
+                className="invite-modal-close"
+                onClick={() => setInviteModalOpen(false)}
+                aria-label="Fechar janela de convite"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="input-wrap invite-search-wrap">
+              <Search size={16} />
+              <input
+                type="text"
+                value={inviteSearch}
+                onChange={(e) => setInviteSearch(e.target.value)}
+                placeholder="Buscar amigo por nome ou @username..."
+              />
+            </div>
+
+            <div className="invite-friends-list">
+              {inviteFriendsLoading ? (
+                <p className="invite-empty-state">Carregando seus amigos...</p>
+              ) : (
+                (() => {
+                  const query = inviteSearch.trim().toLowerCase();
+                  const filtered = inviteFriendsList.filter(
+                    (f) =>
+                      !query ||
+                      f.display_name.toLowerCase().includes(query) ||
+                      f.username.toLowerCase().includes(query)
+                  );
+
+                  if (filtered.length === 0) {
+                    return (
+                      <div className="invite-empty-state">
+                        <p>
+                          {inviteFriendsList.length === 0
+                            ? 'Você ainda não tem amigos disponíveis para convidar.'
+                            : 'Nenhum amigo encontrado com esse termo.'}
+                        </p>
+                        <button
+                          type="button"
+                          className="friends-open-button"
+                          onClick={() => {
+                            setInviteModalOpen(false);
+                            setFriendsReturnScreen('rooms');
+                            setScreen('friends');
+                          }}
+                        >
+                          <Users size={15} />
+                          Gerenciar amigos
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return filtered.map((friend) => {
+                    const alreadySent = Boolean(sentInviteIds[friend.id]);
+                    const isSending = sendingInviteTo === friend.id;
+
+                    return (
+                      <div key={friend.id} className="invite-friend-row">
+                        <div className="invite-friend-info">
+                          {friend.avatar_url ? (
+                            <img
+                              src={friend.avatar_url}
+                              alt={friend.display_name}
+                            />
+                          ) : (
+                            <div className="invite-friend-fallback">
+                              <UserRound size={18} />
+                            </div>
+                          )}
+
+                          <div>
+                            <strong>{friend.display_name}</strong>
+                            {friend.username && <span>@{friend.username}</span>}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          className={`invite-send-btn ${
+                            alreadySent ? 'is-sent' : ''
+                          }`}
+                          disabled={alreadySent || isSending}
+                          onClick={() => void sendRoomInvite(friend.id)}
+                        >
+                          {alreadySent ? (
+                            <>
+                              <Check size={14} />
+                              Enviado
+                            </>
+                          ) : isSending ? (
+                            'Enviando...'
+                          ) : (
+                            <>
+                              <Send size={14} />
+                              Convidar
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    );
+                  });
+                })()
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Notificação flutuante quando um amigo convida você */}
+      {incomingInvite && screen !== 'match' && (
+        <aside className="room-invite-toast" role="alert">
+          <div className="room-invite-toast-top">
+            {incomingInvite.sender_avatar ? (
+              <img
+                src={incomingInvite.sender_avatar}
+                alt={incomingInvite.sender_name}
+              />
+            ) : (
+              <div className="invite-friend-fallback">
+                <UserRound size={18} />
+              </div>
+            )}
+
+            <div className="room-invite-toast-text">
+              <span className="card-kicker">CONVITE PARA DUELO 1V1</span>
+              <strong>{incomingInvite.sender_name}</strong>
+              <small>
+                Modo: {GAME_MODES_MAP[incomingInvite.game_mode].title} • Sala{' '}
+                {incomingInvite.room_code}
+              </small>
+            </div>
+          </div>
+
+          <div className="room-invite-toast-actions">
+            <button
+              type="button"
+              className="invite-decline-btn"
+              onClick={() => void declineIncomingInvite()}
+              disabled={acceptingInvite}
+            >
+              Recusar
+            </button>
+
+            <button
+              type="button"
+              className="invite-accept-btn"
+              onClick={() => void acceptIncomingInvite()}
+              disabled={acceptingInvite}
+            >
+              <Gamepad2 size={15} />
+              {acceptingInvite ? 'Entrando...' : 'Aceitar e jogar'}
+            </button>
+          </div>
+        </aside>
       )}
 
       {/* Footer */}
       <footer>
-        <span>© 2026 FrenchOS</span>
+        <span>© 2026 Mapple Learn</span>
         <span>Feito para quem quer ir além.</span>
       </footer>
     </main>
