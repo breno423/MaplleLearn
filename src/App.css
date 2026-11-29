@@ -2790,7 +2790,6 @@ footer {
     align-items: flex-start;
   }
 }
-
 /* =====================================================
    BOTÃO DE SOM NO TOPO
 ===================================================== */
@@ -2819,4 +2818,481 @@ footer {
   border-color: var(--violet);
   color: #fff;
   transform: translateY(-1px);
+}
+
+/* =====================================================
+   ARENA DE PARTIDA COMPETITIVA (SEM ROLAGEM)
+===================================================== */
+
+.match-workspace {
+  max-width: 1040px;
+  padding-top: 14px;
+  padding-bottom: 24px;
+}
+
+.match-arena-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.arena-round-pill {
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgba(167, 139, 250, 0.14);
+  border: 1px solid rgba(196, 169, 255, 0.32);
+  color: #e6d9ff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.match-card {
+  padding: 18px 22px;
+  border-radius: 22px;
+}
+
+/* HUD Horizontal: Você vs Cronômetro vs Adversário */
+.match-hud {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(21, 14, 34, 0.65);
+  border: 1px solid var(--line);
+}
+
+.match-hud-player {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.match-hud-player.is-opponent {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.match-hud-player img,
+.match-hud-player > svg {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid rgba(185, 156, 233, 0.35);
+}
+
+.match-hud-player > svg {
+  padding: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  box-sizing: border-box;
+}
+
+.match-hud-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.match-hud-identity strong {
+  font-size: 13.5px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.match-hud-identity span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.match-hud-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  padding: 5px 10px;
+  border-radius: 11px;
+  background: rgba(167, 139, 250, 0.12);
+  border: 1px solid rgba(196, 169, 255, 0.22);
+}
+
+.match-hud-player.is-me .match-hud-score {
+  margin-left: auto;
+}
+
+.match-hud-player.is-opponent .match-hud-score {
+  margin-right: auto;
+}
+
+.match-hud-score span {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+
+.match-hud-score strong {
+  font: 800 20px / 1.1 var(--font-display);
+  color: #e6d6ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-hud-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.match-hud-vs {
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #7551b8;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 0 0 4px rgba(117, 81, 184, 0.22);
+}
+
+/* Versão compacta do cronômetro dentro do HUD */
+.round-timer.is-compact {
+  margin: 0;
+  padding: 5px 16px 5px 7px;
+  gap: 10px;
+}
+
+.round-timer.is-compact .timer-clock {
+  width: 40px;
+  height: 40px;
+}
+
+.round-timer.is-compact .timer-text span {
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.round-timer.is-compact .timer-text strong {
+  font-size: 21px;
+}
+
+/* Área do desafio */
+.match-challenge {
+  margin-top: 14px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  text-align: left;
+}
+
+.match-setup-stage,
+.match-ready-stage {
+  text-align: center;
+}
+
+.match-setup-stage .eyebrow,
+.match-ready-stage .eyebrow {
+  justify-content: center;
+}
+
+.compact-mascot {
+  width: 110px;
+  height: 110px;
+  margin: 12px auto 0;
+}
+
+.challenge-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.challenge-head-row h2 {
+  font-size: 21px;
+  margin: 4px 0 0;
+}
+
+.mode-challenge-helper {
+  margin: 4px 0 0;
+  max-width: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.round-original-text {
+  margin: 12px 0 10px;
+  padding: 13px 16px;
+  border-radius: 13px;
+  background: rgba(19, 13, 33, 0.78);
+  border: 1px solid var(--line-strong);
+  font-size: 15.5px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+/* Dica da IA inline */
+.hint-trigger {
+  padding: 8px 13px;
+  font-size: 12.5px;
+  border-radius: 10px;
+}
+
+.hint-options {
+  margin-top: 8px;
+  margin-bottom: 10px;
+  gap: 8px;
+}
+
+.hint-options > button {
+  min-height: auto;
+  padding: 10px 12px;
+  gap: 3px;
+}
+
+.hint-options strong {
+  font-size: 13px;
+}
+
+.hint-options span {
+  font-size: 11px;
+}
+
+.hint-message {
+  margin: 8px 0 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+}
+
+.hint-message-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hint-message p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Campo de resposta dinâmico */
+.answer-composer {
+  margin-top: 8px;
+}
+
+.translation-input {
+  min-height: 76px;
+  margin: 0 0 10px;
+  padding: 12px 15px;
+  border-radius: 13px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.answer-composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.composer-shortcut-hint {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.composer-shortcut-hint strong {
+  color: var(--text-2);
+}
+
+.match-action-button {
+  min-height: 44px;
+  padding: 0 24px;
+  border-radius: 12px;
+  font-size: 13.5px;
+}
+
+.match-waiting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(24, 16, 36, 0.55);
+  border: 1px solid var(--line-soft);
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.waiting-indicator {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 10px var(--gold);
+  animation: timerPulse 1.2s ease-in-out infinite;
+  flex-shrink: 0;
+}
+
+/* =====================================================
+   RESULTADO DA RODADA COMPACTO (2 COLUNAS)
+===================================================== */
+
+.round-result {
+  max-width: none;
+  margin: 10px 0 0;
+  padding: 18px 20px;
+  gap: 11px;
+  border-radius: 18px;
+  border-color: color-mix(in srgb, var(--result-accent) 42%, transparent);
+}
+
+.round-result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.round-result-title-group h2 {
+  text-align: left;
+  font-size: 21px;
+  margin: 0 0 3px;
+}
+
+.round-result-title-group p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.round-result-score-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.round-result-score {
+  padding: 6px 15px;
+  font-size: 16px;
+}
+
+.hint-penalty-note {
+  margin: 0;
+  font-size: 11px;
+}
+
+.result-comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.round-result .result-block {
+  --block-accent: var(--violet);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--block-accent);
+  background: rgba(24, 16, 36, 0.58);
+}
+
+.round-result .result-block.is-answer {
+  --block-accent: #9d8cb8;
+}
+
+.round-result .result-block.is-correction {
+  --block-accent: var(--green);
+}
+
+.round-result .result-block.is-explanation {
+  --block-accent: var(--gold);
+}
+
+.round-result .result-block.is-alternatives {
+  --block-accent: var(--lilac);
+}
+
+.round-result .result-block strong {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--block-accent);
+}
+
+.round-result .result-block p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.round-result .result-block ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.match-next-turn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.match-next-turn span {
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.match-next-turn .match-action-button {
+  margin-top: 0;
+}
+
+@media (max-width: 720px) {
+  .match-hud {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .match-hud-player.is-opponent {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    text-align: left;
+  }
+  .match-hud-player.is-opponent .match-hud-score {
+    margin-right: 0;
+    margin-left: auto;
+  }
+  .result-comparison-grid {
+    grid-template-columns: 1fr;
+  }
+  .answer-composer-footer,
+  .match-next-turn,
+  .round-result-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .round-result-score-box {
+    align-items: flex-start;
+  }
 }

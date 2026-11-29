@@ -75,7 +75,7 @@ const GAME_MODES: GameModeConfig[] = [
     exampleAnswer: 'Nous avons décidé de reporter la réunion à demain après-midi.',
     challengeEyebrow: 'DESAFIO DE TRADUÇÃO',
     challengeHeading: 'Traduza a frase abaixo:',
-    inputPlaceholder: 'Digite sua tradução...',
+    inputPlaceholder: 'Digite sua tradução e pressione Enter...',
     answerLabel: 'Sua resposta:',
     correctionLabel: 'Tradução corrigida:',
     explanationLabel: 'Explicação gramatical:',
@@ -97,8 +97,8 @@ const GAME_MODES: GameModeConfig[] = [
     challengeEyebrow: 'CAÇA-ERROS GRAMATICAL',
     challengeHeading: 'Encontre e corrija os erros da frase:',
     challengeSubheading:
-      'A frase abaixo contém erros propositais de gramática ou vocabulário. Reescreva a versão correta no idioma escolhido.',
-    inputPlaceholder: 'Reescreva a frase corrigida...',
+      'A frase contém erros propositais de gramática ou vocabulário. Reescreva-a corretamente.',
+    inputPlaceholder: 'Reescreva a frase corrigida e pressione Enter...',
     answerLabel: 'Sua correção:',
     correctionLabel: 'Frase corrigida:',
     explanationLabel: 'Erros encontrados e explicação:',
@@ -122,8 +122,8 @@ const GAME_MODES: GameModeConfig[] = [
     challengeEyebrow: 'RESPOSTA EM CONTEXTO',
     challengeHeading: 'Responda à situação abaixo:',
     challengeSubheading:
-      'Leia o cenário e responda de forma natural e coerente no idioma escolhido.',
-    inputPlaceholder: 'Escreva sua resposta no idioma escolhido...',
+      'Leia o cenário e responda de forma natural no idioma escolhido.',
+    inputPlaceholder: 'Escreva sua resposta e pressione Enter...',
     answerLabel: 'Sua resposta:',
     correctionLabel: 'Sugestão de resposta natural:',
     explanationLabel: 'Análise de contexto e gramática:',
@@ -264,9 +264,11 @@ export function Maplle() {
 function RoundTimer({
   remaining,
   total,
+  compact = false,
 }: {
   remaining: number;
   total: number;
+  compact?: boolean;
 }) {
   const minutes = Math.floor(remaining / 60);
   const seconds = String(remaining % 60).padStart(2, '0');
@@ -280,7 +282,7 @@ function RoundTimer({
 
   return (
     <div
-      className={`round-timer is-${state}`}
+      className={`round-timer is-${state} ${compact ? 'is-compact' : ''}`}
       role="timer"
       aria-label={`Tempo restante: ${minutes} minutos e ${seconds} segundos`}
     >
@@ -296,11 +298,11 @@ function RoundTimer({
             strokeDashoffset={circumference * (1 - progress)}
           />
         </svg>
-        <Clock size={22} />
+        <Clock size={compact ? 18 : 22} />
       </div>
 
       <div className="timer-text">
-        <span>TEMPO RESTANTE</span>
+        <span>TEMPO</span>
         <strong>
           {minutes}:{seconds}
         </strong>
@@ -411,7 +413,6 @@ export default function App() {
 
   const [matchFinished, setMatchFinished] = useState(false);
 
-  // Toca o efeito correspondente quando o resultado da rodada aparece
   useEffect(() => {
     if (!roundEvaluation) return;
 
@@ -1729,6 +1730,18 @@ export default function App() {
     }
   }
 
+  const opponentMember = members.find(
+    (member) => member.user_id !== currentUserId
+  );
+
+  const evaluationTone = roundEvaluation
+    ? roundEvaluation.was_timeout || roundEvaluation.score === 0
+      ? 'is-wrong'
+      : roundEvaluation.is_correct && roundEvaluation.score >= 8
+        ? 'is-correct'
+        : 'is-partial'
+    : '';
+
   return (
     <main className="page-shell">
       <div className="ambient ambient-one" />
@@ -2146,7 +2159,7 @@ export default function App() {
                     }
                   }}
                 >
-                 <div className="mode-card-banner">
+                  <div className="mode-card-banner">
                     <div className="mode-card-media">
                       <img
                         src={gameMode.imageUrl}
@@ -2716,82 +2729,89 @@ export default function App() {
 
       {screen === 'match' && (
         <section className="workspace match-workspace">
-          <div className="match-header">
+          {/* Barra superior compacta da Arena */}
+          <div className="match-arena-topbar">
             <div className="eyebrow">
-              <Gamepad2 size={15} />
+              <Gamepad2 size={14} />
               PARTIDA EM ANDAMENTO • {activeModeConfig.title.toUpperCase()}
             </div>
 
-            <h1>
-              Hora do <span>desafio!</span>
-            </h1>
-
-            <p className="intro-copy">
-              Mostre o que você sabe e conquiste seus pontos.
-            </p>
+            {(activeRoundId || roundEvaluation) && (
+              <span className="arena-round-pill">
+                RODADA {roundNumber} / {totalRounds}
+              </span>
+            )}
           </div>
 
           <div className="match-card">
-            <div className="match-player-info">
-              <div className="match-player">
+            {/* HUD Competitivo Horizontal: Jogador 1 vs Cronômetro vs Jogador 2 */}
+            <div className="match-hud">
+              <div className="match-hud-player is-me">
                 {profile.avatar_url ? (
                   <img src={profile.avatar_url} alt="Seu avatar" />
                 ) : (
-                  <UserRound size={24} />
+                  <UserRound size={22} />
                 )}
 
-                <div>
+                <div className="match-hud-identity">
                   <strong>{profile.display_name}</strong>
-                  <span>Você</span>
+                  <span>
+                    Você
+                    {matchLanguage
+                      ? ` • ${matchLanguage === 'fr' ? '🇫🇷 FR' : '🇬🇧 EN'}`
+                      : ''}
+                  </span>
+                </div>
+
+                <div className="match-hud-score">
+                  <span>PTS</span>
+                  <strong>{myScore}</strong>
                 </div>
               </div>
 
-              <div className="match-score">
-                <span>PONTOS</span>
-                <strong>{myScore}</strong>
+              <div className="match-hud-center">
+                {remainingSeconds !== null && roundReady && !roundEvaluation ? (
+                  <RoundTimer
+                    remaining={remainingSeconds}
+                    total={timerTotalRef.current.total}
+                    compact
+                  />
+                ) : (
+                  <span className="match-hud-vs">VS</span>
+                )}
               </div>
-            </div>
 
-            <div className="match-divider">
-              <span>VS</span>
-            </div>
+              <div className="match-hud-player is-opponent">
+                <div className="match-hud-score">
+                  <span>PTS</span>
+                  <strong>{opponentScore}</strong>
+                </div>
 
-            <div className="match-player-info">
-              <div className="match-player">
-                {members.find(
-                  (member) => member.user_id !== currentUserId
-                )?.avatar_url ? (
+                <div className="match-hud-identity">
+                  <strong>{opponentMember?.display_name || 'Adversário'}</strong>
+                  <span>
+                    Adversário
+                    {opponentLanguage
+                      ? ` • ${opponentLanguage === 'fr' ? '🇫🇷 FR' : '🇬🇧 EN'}`
+                      : ''}
+                  </span>
+                </div>
+
+                {opponentMember?.avatar_url ? (
                   <img
-                    src={
-                      members.find(
-                        (member) => member.user_id !== currentUserId
-                      )!.avatar_url!
-                    }
+                    src={opponentMember.avatar_url}
                     alt="Avatar do adversário"
                   />
                 ) : (
-                  <UserRound size={24} />
+                  <UserRound size={22} />
                 )}
-
-                <div>
-                  <strong>
-                    {members.find(
-                      (member) => member.user_id !== currentUserId
-                    )?.display_name || 'Adversário'}
-                  </strong>
-                  <span>Seu adversário</span>
-                </div>
-              </div>
-
-              <div className="match-score">
-                <span>PONTOS</span>
-                <strong>{opponentScore}</strong>
               </div>
             </div>
 
+            {/* Área Principal do Desafio */}
             <div className="match-challenge">
               {!languagesReady ? (
-                <>
+                <div className="match-setup-stage">
                   <div className="eyebrow">
                     <Sparkles size={15} />
                     CONFIGURAÇÃO DO DUELO • {activeModeConfig.title.toUpperCase()}
@@ -2800,8 +2820,8 @@ export default function App() {
                   <h2>Qual idioma você quer praticar?</h2>
 
                   <p>
-                    Escolha seu idioma. Seu adversário poderá escolher francês
-                    ou inglês independentemente da sua escolha.
+                    Escolha seu idioma. Seu adversário pode escolher francês ou
+                    inglês livremente.
                   </p>
 
                   <div className="language-options">
@@ -2832,13 +2852,8 @@ export default function App() {
                     </button>
                   </div>
 
-                  {languageLoading && <p>Salvando sua escolha...</p>}
-
-                  {matchLanguage && (
-                    <p className="language-status">
-                      Seu idioma:{' '}
-                      {matchLanguage === 'fr' ? '🇫🇷 Francês' : '🇬🇧 Inglês'}
-                    </p>
+                  {languageLoading && (
+                    <p className="language-status">Salvando sua escolha...</p>
                   )}
 
                   {matchLanguage && !opponentLanguage && (
@@ -2848,30 +2863,19 @@ export default function App() {
                     </div>
                   )}
 
-                  {opponentLanguage && (
-                    <div className="match-opponent-language">
-                      Adversário escolheu:
-                      <strong>
-                        {opponentLanguage === 'fr'
-                          ? ' 🇫🇷 Francês'
-                          : ' 🇬🇧 Inglês'}
-                      </strong>
-                    </div>
-                  )}
-
-                  <div className="match-mascot">
+                  <div className="match-mascot compact-mascot">
                     <Maplle />
                   </div>
-                </>
+                </div>
               ) : (
                 <>
-                  <div className="eyebrow">
-                    <Sparkles size={15} />
-                    {activeModeConfig.challengeEyebrow}
-                  </div>
-
                   {!activeRoundId && !roundEvaluation && (
-                    <>
+                    <div className="match-ready-stage">
+                      <div className="eyebrow">
+                        <Sparkles size={15} />
+                        {activeModeConfig.challengeEyebrow}
+                      </div>
+
                       <h2>Prepare-se para jogar! 🎯</h2>
 
                       <p>
@@ -2891,35 +2895,27 @@ export default function App() {
                           : currentRound === 0
                             ? 'Começar desafio'
                             : 'Começar próxima rodada'}
+                        <ArrowRight size={17} />
                       </button>
-                    </>
+
+                      <div className="match-mascot compact-mascot">
+                        <Maplle />
+                      </div>
+                    </div>
                   )}
 
                   {(activeRoundId || roundEvaluation) && (
-                    <>
-                      <p className="round-counter">
-                        RODADA {roundNumber} DE {totalRounds}
-                      </p>
+                    <div className="match-active-stage">
+                      <div className="challenge-head-row">
+                        <div>
+                          <div className="eyebrow">
+                            <Sparkles size={14} />
+                            {activeModeConfig.challengeEyebrow}
+                          </div>
+                          <h2>{activeModeConfig.challengeHeading}</h2>
+                        </div>
 
-                      {remainingSeconds !== null && roundReady && (
-                        <RoundTimer
-                          remaining={remainingSeconds}
-                          total={timerTotalRef.current.total}
-                        />
-                      )}
-
-                      <h2>{activeModeConfig.challengeHeading}</h2>
-
-                      {activeModeConfig.challengeSubheading && (
-                        <p className="mode-challenge-helper">
-                          {activeModeConfig.challengeSubheading}
-                        </p>
-                      )}
-
-                      <div className="round-original-text">{originalText}</div>
-
-                      {roundReady && !roundEvaluation && (
-                        <div className="hint-module">
+                        {roundReady && !roundEvaluation && (
                           <button
                             type="button"
                             className="hint-trigger"
@@ -2935,64 +2931,72 @@ export default function App() {
                               Boolean(hintData)
                             }
                           >
-                            <Lightbulb size={19} />
+                            <Lightbulb size={16} />
                             {hintLoading
-                              ? 'Gerando dica com IA...'
+                              ? 'Gerando dica...'
                               : hintData
-                                ? 'Dica já utilizada'
-                                : 'Preciso de uma dica da IA'}
-                            {!hintData && <ChevronDown size={17} />}
+                                ? 'Dica utilizada'
+                                : 'Dica da IA'}
+                            {!hintData && <ChevronDown size={15} />}
                           </button>
+                        )}
+                      </div>
 
-                          {hintData ? (
-                            <div className="hint-message" role="status">
-                              <strong>Dica da IA</strong>
-                              <p>{hintData.hint_text}</p>
-                              <small>
-                                −{hintData.penalty_points}{' '}
-                                {hintData.penalty_points === 1
-                                  ? 'ponto'
-                                  : 'pontos'}{' '}
-                                no placar
-                              </small>
-                            </div>
-                          ) : hintPanelOpen ? (
-                            <div className="hint-options">
-                              <button
-                                type="button"
-                                onClick={() => void requestHint('simple')}
-                                disabled={hintLoading}
-                              >
-                                <strong>💡 Simples</strong>
-                                <span>Uma orientação leve</span>
-                                <small>−1 ponto</small>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void requestHint('medium')}
-                                disabled={hintLoading}
-                              >
-                                <strong>🧠 Média</strong>
-                                <span>Vocabulário ou gramática</span>
-                                <small>−3 pontos</small>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void requestHint('extreme')}
-                                disabled={hintLoading}
-                              >
-                                <strong>✨ Extrema</strong>
-                                <span>Ajuda bem detalhada</span>
-                                <small>−5 pontos</small>
-                              </button>
-                              <p>
-                                Uma dica por rodada. O desconto é aplicado
-                                quando a dica é gerada.
-                              </p>
-                            </div>
-                          ) : null}
+                      {activeModeConfig.challengeSubheading && !roundEvaluation && (
+                        <p className="mode-challenge-helper">
+                          {activeModeConfig.challengeSubheading}
+                        </p>
+                      )}
+
+                      <div className="round-original-text">{originalText}</div>
+
+                      {roundReady && !roundEvaluation && hintData && (
+                        <div className="hint-message" role="status">
+                          <div className="hint-message-head">
+                            <strong>💡 Dica da IA</strong>
+                            <small>
+                              −{hintData.penalty_points}{' '}
+                              {hintData.penalty_points === 1 ? 'ponto' : 'pontos'}
+                            </small>
+                          </div>
+                          <p>{hintData.hint_text}</p>
                         </div>
                       )}
+
+                      {roundReady &&
+                        !roundEvaluation &&
+                        !hintData &&
+                        hintPanelOpen && (
+                          <div className="hint-options">
+                            <button
+                              type="button"
+                              onClick={() => void requestHint('simple')}
+                              disabled={hintLoading}
+                            >
+                              <strong>💡 Simples</strong>
+                              <span>Orientação leve</span>
+                              <small>−1 pt</small>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void requestHint('medium')}
+                              disabled={hintLoading}
+                            >
+                              <strong>🧠 Média</strong>
+                              <span>Vocabulário / gramática</span>
+                              <small>−3 pts</small>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void requestHint('extreme')}
+                              disabled={hintLoading}
+                            >
+                              <strong>✨ Extrema</strong>
+                              <span>Ajuda detalhada</span>
+                              <small>−5 pts</small>
+                            </button>
+                          </div>
+                        )}
 
                       {!roundReady && !roundEvaluation && (
                         <div className="match-waiting">
@@ -3006,84 +3010,104 @@ export default function App() {
                       )}
 
                       {roundReady && !roundEvaluation && (
-                        <>
+                        <div className="answer-composer">
                           <textarea
                             className="translation-input"
                             value={userAnswer}
                             onChange={(event) =>
                               setUserAnswer(event.target.value)
                             }
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter' && !event.shiftKey) {
+                                event.preventDefault();
+                                void submitAnswer();
+                              }
+                            }}
                             placeholder={activeModeConfig.inputPlaceholder}
                             disabled={
                               answerLoading ||
                               hintLoading ||
                               remainingSeconds === 0
                             }
-                            rows={4}
+                            rows={2}
                           />
 
-                          <button
-                            type="button"
-                            className="match-action-button"
-                            onClick={submitAnswer}
-                            disabled={
-                              answerLoading ||
-                              hintLoading ||
-                              !userAnswer.trim() ||
-                              remainingSeconds === 0
-                            }
-                          >
-                            {answerLoading
-                              ? 'Avaliando resposta...'
-                              : 'Enviar resposta'}
-                          </button>
-                        </>
+                          <div className="answer-composer-footer">
+                            <span className="composer-shortcut-hint">
+                              Pressione <strong>Enter</strong> para enviar •{' '}
+                              <strong>Shift + Enter</strong> para quebrar linha
+                            </span>
+
+                            <button
+                              type="button"
+                              className="match-action-button"
+                              onClick={submitAnswer}
+                              disabled={
+                                answerLoading ||
+                                hintLoading ||
+                                !userAnswer.trim() ||
+                                remainingSeconds === 0
+                              }
+                            >
+                              {answerLoading
+                                ? 'Avaliando...'
+                                : 'Enviar resposta'}
+                              {!answerLoading && <ArrowRight size={17} />}
+                            </button>
+                          </div>
+                        </div>
                       )}
 
                       {roundEvaluation && (
-                        <div className="round-result">
-                          <h2>
-                            {roundEvaluation.was_timeout
-                              ? 'Tempo esgotado! ⏱️'
-                              : roundEvaluation.is_correct
-                                ? 'Muito bem! 🎉'
-                                : 'Vamos aprender juntos!'}
-                          </h2>
+                        <div className={`round-result ${evaluationTone}`}>
+                          <div className="round-result-header">
+                            <div className="round-result-title-group">
+                              <h2>
+                                {roundEvaluation.was_timeout
+                                  ? 'Tempo esgotado! ⏱️'
+                                  : roundEvaluation.is_correct
+                                    ? 'Muito bem! 🎉'
+                                    : 'Vamos aprender juntos!'}
+                              </h2>
+                              <p>{roundEvaluation.feedback}</p>
+                            </div>
 
-                          <div className="round-result-score">
-                            {roundEvaluation.score}/10
-                          </div>
-                          {hintData && (
-                            <p className="hint-penalty-note">
-                              Dica usada nesta rodada: −{hintData.penalty_points}{' '}
-                              pontos no placar total.
-                            </p>
-                          )}
-
-                          <p>{roundEvaluation.feedback}</p>
-
-                          <div className="is-answer">
-                            <strong>{activeModeConfig.answerLabel}</strong>
-                            <p>
-                              {roundEvaluation.was_timeout
-                                ? 'Você não enviou uma resposta a tempo.'
-                                : userAnswer}
-                            </p>
+                            <div className="round-result-score-box">
+                              <div className="round-result-score">
+                                {roundEvaluation.score}/10
+                              </div>
+                              {hintData && (
+                                <small className="hint-penalty-note">
+                                  Dica: −{hintData.penalty_points} pts
+                                </small>
+                              )}
+                            </div>
                           </div>
 
-                          <div className="is-correction">
-                            <strong>{activeModeConfig.correctionLabel}</strong>
-                            <p>{roundEvaluation.corrected_answer}</p>
+                          <div className="result-comparison-grid">
+                            <div className="result-block is-answer">
+                              <strong>{activeModeConfig.answerLabel}</strong>
+                              <p>
+                                {roundEvaluation.was_timeout
+                                  ? 'Você não enviou uma resposta a tempo.'
+                                  : userAnswer}
+                              </p>
+                            </div>
+
+                            <div className="result-block is-correction">
+                              <strong>{activeModeConfig.correctionLabel}</strong>
+                              <p>{roundEvaluation.corrected_answer}</p>
+                            </div>
                           </div>
 
-                          <div className="is-explanation">
+                          <div className="result-block is-explanation">
                             <strong>{activeModeConfig.explanationLabel}</strong>
                             <p>{roundEvaluation.grammar_explanation}</p>
                           </div>
 
                           {roundEvaluation.alternative_translations.length >
                             0 && (
-                            <div>
+                            <div className="result-block is-alternatives">
                               <strong>
                                 {activeModeConfig.alternativesLabel}
                               </strong>
@@ -3104,18 +3128,17 @@ export default function App() {
                             </div>
                           ) : roundCompleted ? (
                             <div className="match-next-turn">
-                              <p>
-                                Os dois jogadores concluíram a rodada! A
-                                próxima já está liberada.
-                              </p>
+                              <span>
+                                Os dois jogadores concluíram a rodada!
+                              </span>
 
                               <button
                                 type="button"
                                 className="match-action-button"
                                 onClick={continueAfterEvaluation}
                               >
-                                Continuar para próxima rodada
-                                <ArrowRight size={18} />
+                                Próxima rodada
+                                <ArrowRight size={17} />
                               </button>
                             </div>
                           ) : (
@@ -3126,12 +3149,8 @@ export default function App() {
                           )}
                         </div>
                       )}
-                    </>
+                    </div>
                   )}
-
-                  <div className="match-mascot">
-                    <Maplle />
-                  </div>
                 </>
               )}
 
@@ -3143,10 +3162,7 @@ export default function App() {
             <VictoryScreen
               myScore={myScore}
               opponentScore={opponentScore}
-              opponentName={
-                members.find((member) => member.user_id !== currentUserId)
-                  ?.display_name || 'Adversário'
-              }
+              opponentName={opponentMember?.display_name || 'Adversário'}
               onLeave={leaveRoom}
             />
           )}
