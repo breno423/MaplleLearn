@@ -32,6 +32,7 @@ Uma plataforma **multiplayer** de aprendizagem de idiomas que transforma a prát
 - [🏗️ Arquitetura](#️-arquitetura)
 - [🧰 Tecnologias](#-tecnologias)
 - [📊 Observabilidade com AWS](#-observabilidade-com-aws)
+- [💰 Custos e escalonamento](#-custos-e-escalonamento)
 - [🗃️ Dados e segurança](#️-dados-e-segurança)
 - [⚙️ Executar localmente](#️-executar-localmente)
 - [☁️ Deploy](#️-deploy)
@@ -220,6 +221,88 @@ O RUM permite observar sessões amostradas, visualizações de página, indicado
 - [ ] **CloudTrail** para auditoria das atividades da conta AWS
 - [ ] Avaliar integração dos logs do Supabase com um destino AWS (plano, custos e segurança)
 - [ ] Avaliar rastreamento distribuído com X-Ray quando a arquitetura permitir
+
+---
+
+## 💰 Custos e escalonamento
+
+Projeção mensal, em **US$**, para quatro cenários de usuários ativos mensais (MAU). Os valores usam preços de lista consultados em 29/11/2026 e premissas de uso estimadas, portanto são **projeções, não faturas**. A parte AWS foi calculada no [AWS Pricing Calculator](https://calculator.aws/#/estimate?id=ca654d2519eabdc714945ee1aba7c58def01605b) (região São Paulo); Gemini, Supabase e Vercel usam as páginas oficiais de preços.
+
+<div align="center">
+
+![Custos mensais por cenário do Maplle Learn](imagem-escalonamento/maplle-custos.png)
+
+<sub>Tabela de custos · <a href="imagem-escalonamento/maplle-custos.xlsx">abrir a planilha com fórmulas, premissas e gatilhos</a></sub>
+
+</div>
+
+### 📈 Resumo por cenário
+
+| US$/mês | 1 mil MAU | 10 mil MAU | 100 mil MAU | 1 milhão MAU |
+| :-- | --: | --: | --: | --: |
+| 🤖 Google Gemini | 30,50 | 305,00 | 3.050,00 | 30.500,00 |
+| ⚡ Supabase | 25,00 | 25,00 | 168,50 | 4.445,00 |
+| 🚀 Vercel | 20,00 | 40,00 | 120,00 | ≥ 320,00 |
+| ☁️ AWS (CloudWatch RUM) | 0,96 | 9,60 | 96,00 | 960,00 |
+| **Total mensal** | **76,46** | **379,60** | **3.434,50** | **≥ 36.225,00** |
+| Total anual | 917,52 | 4.555,20 | 41.214,00 | ≥ 434.700,00 |
+| Custo por MAU/mês | 0,076 | 0,038 | 0,034 | 0,036 |
+| Participação do Gemini | 40% | 80% | 89% | 84% |
+
+> [!NOTE]
+> **AWS:** apenas o CloudWatch RUM tem cobrança direta. Cognito Identity Pool e IAM Role não têm custo direto, e o CloudTrail entra a US$ 0,00. O total geral do Calculator soma os quatro cenários, que são alternativos, então o custo de cada cenário é o subtotal do respectivo grupo.
+
+### 🎯 O que pesa e onde o projeto precisa evoluir
+
+- **IA domina o custo** a partir de 10 mil MAU (80% a 89% do total). O modelo do Gemini muda esse valor em até 20 vezes: com o 2.5 Flash-Lite, o cenário de 10 mil MAU custaria US$ 92 em vez de US$ 305.
+- O custo por usuário cai até ~100 mil MAU, quando as taxas fixas são diluídas, e estabiliza em torno de US$ 0,035.
+- **Realtime é o primeiro limite técnico:** o plano Pro suporta 500 conexões simultâneas (10.000 sem o *spend cap*).
+
+| Camada | Gatilho | MAU aproximado | O que muda |
+| :-- | :-- | --: | :-- |
+| Vercel CDN | 1 milhão de requisições incluídas | 5 mil | Tier de 10M requisições (+ US$ 20) |
+| Realtime | 500 conexões simultâneas | 10 mil | Desligar o *spend cap* e pagar pacotes de 1.000 conexões |
+| RUM | 1 milhão de eventos do teste gratuito | 10 mil | US$ 1 por 100 mil eventos |
+| Edge Functions | 2 milhões de invocações | 25 mil | US$ 2 por milhão |
+| Realtime | 5 milhões de mensagens | 42 mil | US$ 2,50 por milhão |
+| Vercel CDN | 10 milhões de requisições | 50 mil | Tier de 50M requisições (US$ 100) |
+| Supabase | 250 GB de egress | 62 mil | US$ 0,09 por GB |
+| Supabase | 8 GB de disco | 67 mil | US$ 0,125 por GB; avaliar retenção |
+| Supabase Auth | 100 mil MAU | 100 mil | US$ 0,00325 por MAU |
+| Realtime | 10.000 conexões sem *spend cap* | 200 mil | Plano negociado (Enterprise) |
+
+<details>
+<summary><b>📋 Premissas de uso</b></summary>
+
+<br />
+
+| Premissa | Valor |
+| :-- | :-- |
+| Sessões por MAU/mês | 8, com 1 partida por sessão (2 jogadores por partida) |
+| Partida | 5 rodadas: 5 gerações e 10 avaliações (15 chamadas ao Gemini) |
+| Tokens do Gemini por partida | 8.000 de entrada e 3.750 de saída |
+| Edge Functions por partida | 20 invocações |
+| Mensagens Realtime por partida | 30 |
+| Pico de conexões simultâneas | 5% dos MAU |
+| RUM | 60 eventos por sessão, amostragem de 20% |
+| Planos adotados | Supabase Pro (compute Micro, Medium e XL por cenário) e Vercel Pro |
+| Modelo de referência | Gemini 3.1 Flash-Lite |
+
+Essas quantidades são estimativas e devem ser calibradas com os dados reais do Supabase, da Vercel, do Google AI Studio e do app monitor `maplle-learn-prod`. A planilha recalcula todos os custos ao alterar as premissas.
+
+</details>
+
+<details>
+<summary><b>🛠️ Alavancas de otimização e itens planejados</b></summary>
+
+<br />
+
+- **Gemini:** usar um modelo Flash-Lite, limitar os tokens de raciocínio e reaproveitar um banco de frases pré-geradas. A Google oferece até 50% de desconto em chamadas em lote, aplicável à pré-geração de desafios, mas não à avaliação em tempo real.
+- **RUM:** reduzir a amostragem de 20% para 5% em escala alta (no cenário de 1 milhão, de US$ 960 para US$ 240 por mês).
+- **Dados:** definir retenção para `match_rounds` e `match_answers`.
+- **Planejados e fora do total:** CloudWatch Synthetics (≈ US$ 25,12/mês no Calculator, região São Paulo, para 11.520 execuções), AWS Budgets (sem custo para alertas sem ações) e exportação dos logs do Supabase para o CloudWatch Logs (≈ US$ 0,50/GB de ingestão, sem contar Kinesis/Firehose, Lambda e S3).
+
+</details>
 
 ---
 
