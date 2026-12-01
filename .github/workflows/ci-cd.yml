@@ -1,3 +1,4 @@
+
 name: CI/CD - MaplleLearn
 
 on:
@@ -31,10 +32,11 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_ASSETS_BASE_URL: ${{ secrets.VITE_ASSETS_BASE_URL }}
         run: npm run build
 
   docker-release:
-    name: Build e Push para Amazon ECR
+    name: Build, Push ECR e Deploy na EC2
     needs: build-and-test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -59,18 +61,31 @@ jobs:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           ECR_REPOSITORY: mapllelearn
           IMAGE_TAG: ${{ github.sha }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_ASSETS_BASE_URL: ${{ secrets.VITE_ASSETS_BASE_URL }}
         run: |
           docker build \
-            --build-arg VITE_SUPABASE_URL="${{ secrets.VITE_SUPABASE_URL }}" \
-            --build-arg VITE_SUPABASE_ANON_KEY="${{ secrets.VITE_SUPABASE_ANON_KEY }}" \
-            -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG \
-            -t $ECR_REGISTRY/$ECR_REPOSITORY:latest .
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
-          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
+            --build-arg VITE_SUPABASE_URL="$VITE_SUPABASE_URL" \
+            --build-arg VITE_SUPABASE_ANON_KEY="$VITE_SUPABASE_ANON_KEY" \
+            --build-arg VITE_ASSETS_BASE_URL="$VITE_ASSETS_BASE_URL" \
+            -t "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" \
+            -t "$ECR_REGISTRY/$ECR_REPOSITORY:latest" .
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:latest"
 
-          - name: Build Docker image
-    run: |
-    docker build \
-      --build-arg VITE_ASSETS_BASE_URL=${{ secrets.VITE_ASSETS_BASE_URL }} \
-      -t sua-imagem:latest .
-
+      - name: Atualizar contêiner nas instâncias EC2 via AWS SSM
+        run: |
+          aws ssm send-command \
+            --region sa-east-1 \
+            --document-name "AWS-RunShellScript" \
+            --targets "Key=tag:App,Values=MaplleLearn" \
+            --parameters 'commands=[
+              "set -e",
+              "aws ecr get-login-password --region sa-east-1 | docker login --username AWS --password-stdin 747705453939.dkr.ecr.sa-east-1.amazonaws.com",
+              "docker pull 747705453939.dkr.ecr.sa-east-1.amazonaws.com/mapllelearn:latest",
+              "docker stop mapllelearn-web || true",
+              "docker rm mapllelearn-web || true",
+              "docker run -d --name mapllelearn-web --restart unless-stopped -p 80:80 747705453939.dkr.ecr.sa-east-1.amazonaws.com/mapllelearn:latest",
+              "docker image prune -f"
+            ]'
