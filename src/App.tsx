@@ -36,6 +36,7 @@ import {
   X,
   Search,
 } from 'lucide-react';
+import { trackScreenView, trackModeActivity } from './main';
 import { supabase } from './lib/supabase';
 import { soundEffects } from './lib/sound';
 import './App.css';
@@ -770,6 +771,27 @@ export default function App() {
     setProfileName(currentProfile.display_name);
     setProfileUsername(currentProfile.username);
   }
+
+  // Registra cada mudança de tela (/modes, /rooms, /lobby, /match, /daily_word)
+useEffect(() => {
+  trackScreenView(screen);
+}, [screen]);
+
+// Envia o evento customizado game_mode_activity ao entrar em qualquer modo
+useEffect(() => {
+  if (!currentUserId || ['login', 'modes', 'friends', 'profile'].includes(screen)) {
+    return;
+  }
+
+  const stage =
+    screen === 'match'
+      ? 'match'
+      : screen === 'lobby'
+        ? 'lobby'
+        : 'selected';
+
+  trackModeActivity(selectedGameMode, stage);
+}, [currentUserId, screen, selectedGameMode]);
 
   useEffect(() => {
     if (
