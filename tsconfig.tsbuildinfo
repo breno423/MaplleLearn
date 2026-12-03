@@ -1,1 +1,1 @@
-{"root":["./src/App.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/friends/FriendsPanel.tsx","./src/lib/supabase.ts","./src/services/friendsService.ts"],"version":"5.9.3"}
+{"root":["./src/App.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/friends/FriendsPanel.tsx","./src/components/mascot/RiveMaplle.tsx","./src/components/match/VictoryScreen.tsx","./src/lib/sound.ts","./src/lib/supabase.ts","./src/services/friendsService.ts"],"version":"5.9.3"}
