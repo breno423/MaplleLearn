@@ -36,7 +36,20 @@ import {
   X,
   Search,
 } from 'lucide-react';
-import { trackScreenView, trackModeActivity } from './main';
+import {
+  trackScreenView,
+  trackModeActivity,
+  type ModeActivityStage,
+} from './lib/telemetry';
+import type { RealtimeChannel } from '@supabase/supabase-js';
+import {
+  LIVE_MODES_CHANNEL,
+  EMPTY_MODE_USER_COUNTS,
+  countPlayersByMode,
+  formatActivePlayers,
+  type LiveModePresence,
+  type ModeUserCounts,
+} from './lib/liveModes';
 import { supabase } from './lib/supabase';
 import { soundEffects } from './lib/sound';
 import './App.css';
@@ -144,6 +157,11 @@ const GAME_MODES_MAP: Record<GameModeId, GameModeConfig> = {
   error_hunt: GAME_MODES[1],
   context_reply: GAME_MODES[2],
 };
+
+// Remoção pendente do canal anterior: garante que um novo canal com o mesmo
+// tópico só seja criado depois que o antigo saiu da lista do cliente Realtime
+// (evita reaproveitar um canal em "leaving" no StrictMode ou na troca de conta).
+let pendingLiveModesRemoval: Promise<unknown> = Promise.resolve();
 
 function renderModeIcon(modeId: GameModeId, size = 18) {
   if (modeId === 'error_hunt') return <SearchCheck size={size} />;
@@ -772,26 +790,137 @@ export default function App() {
     setProfileUsername(currentProfile.username);
   }
 
-  // Registra cada mudança de tela (/modes, /rooms, /lobby, /match, /daily_word)
-useEffect(() => {
-  trackScreenView(screen);
-}, [screen]);
+  /* ---------------------------------------------------
+     TELEMETRIA + PRESENÇA POR MODO
+  --------------------------------------------------- */
 
-// Envia o evento customizado game_mode_activity ao entrar em qualquer modo
-useEffect(() => {
-  if (!currentUserId || ['login', 'modes', 'friends', 'profile'].includes(screen)) {
-    return;
-  }
+  const [modeUserCounts, setModeUserCounts] =
+    useState<ModeUserCounts>(EMPTY_MODE_USER_COUNTS);
+  const [liveModesReady, setLiveModesReady] = useState(false);
+  const liveModesChannelRef = useRef<RealtimeChannel | null>(null);
+  const livePresenceRef = useRef<LiveModePresence | null>(null);
+  const lastModeActivityRef = useRef<string | null>(null);
 
-  const stage =
-    screen === 'match'
-      ? 'match'
-      : screen === 'lobby'
-        ? 'lobby'
-        : 'selected';
+  // Em qual modo/etapa o jogador está agora:
+  // - dentro de uma sala: 'lobby' ou 'match' (mesmo abrindo perfil/amigos);
+  // - na Central de Partidas com um modo escolhido: 'selected';
+  // - demais telas: fora de modo (não entra na contagem).
+  const liveStage: ModeActivityStage | null = !currentUserId
+    ? null
+    : activeRoomId
+      ? screen === 'match' || roomStatus === 'playing'
+        ? 'match'
+        : 'lobby'
+      : screen === 'rooms'
+        ? 'selected'
+        : null;
+  const liveMode: GameModeId | null = liveStage ? selectedGameMode : null;
 
-  trackModeActivity(selectedGameMode, stage);
-}, [currentUserId, screen, selectedGameMode]);
+  // Registra cada mudança de tela no CloudWatch RUM (repetições são ignoradas no módulo).
+  useEffect(() => {
+    trackScreenView(screen);
+  }, [screen]);
+
+  // Evento customizado game_mode_activity a cada mudança real de modo/etapa.
+  useEffect(() => {
+    if (!liveMode || !liveStage) {
+      lastModeActivityRef.current = null;
+      return;
+    }
+
+    const key = `${liveMode}:${liveStage}`;
+    if (lastModeActivityRef.current === key) return;
+    lastModeActivityRef.current = key;
+
+    trackModeActivity(liveMode, liveStage);
+  }, [liveMode, liveStage]);
+
+  // Canal de presença: um por usuário autenticado, recriado só quando o usuário muda.
+  useEffect(() => {
+    if (!currentUserId) {
+      setModeUserCounts(EMPTY_MODE_USER_COUNTS);
+      return;
+    }
+
+    let disposed = false;
+    let channel: RealtimeChannel | null = null;
+
+    const syncCounts = () => {
+      if (disposed || !channel) return;
+      setModeUserCounts(countPlayersByMode(channel.presenceState()));
+    };
+
+    const untrackOnExit = () => {
+      if (channel) void channel.untrack();
+    };
+
+    void pendingLiveModesRemoval.then(() => {
+      if (disposed) return;
+
+      channel = supabase.channel(LIVE_MODES_CHANNEL, {
+        config: { presence: { key: currentUserId } },
+      });
+      liveModesChannelRef.current = channel;
+
+      channel
+        // 'sync' dispara a cada entrada/saída/atualização de presença.
+        .on('presence', { event: 'sync' }, syncCounts)
+        .subscribe((status) => {
+          if (disposed || !channel) return;
+
+          if (status === 'SUBSCRIBED') {
+            setLiveModesReady(true);
+            // Reenvia o estado atual (primeira conexão ou reconexão).
+            if (livePresenceRef.current) {
+              void channel.track(livePresenceRef.current);
+            }
+          } else {
+            setLiveModesReady(false);
+          }
+        });
+    });
+
+    window.addEventListener('pagehide', untrackOnExit);
+
+    return () => {
+      disposed = true;
+      window.removeEventListener('pagehide', untrackOnExit);
+      setLiveModesReady(false);
+      setModeUserCounts(EMPTY_MODE_USER_COUNTS);
+
+      if (channel) {
+        const closing = channel;
+        if (liveModesChannelRef.current === closing) {
+          liveModesChannelRef.current = null;
+        }
+        // Sair do canal remove a presença deste cliente para todos os demais.
+        pendingLiveModesRemoval = supabase
+          .removeChannel(closing)
+          .catch(() => undefined);
+      }
+    };
+  }, [currentUserId]);
+
+  // Atualiza a presença do jogador quando muda de tela, modo ou etapa.
+  useEffect(() => {
+    if (!currentUserId) {
+      livePresenceRef.current = null;
+      return;
+    }
+
+    const presence: LiveModePresence = {
+      user_id: currentUserId,
+      mode: liveMode,
+      stage: liveStage,
+      updated_at: Date.now(),
+    };
+    livePresenceRef.current = presence;
+
+    const channel = liveModesChannelRef.current;
+    if (liveModesReady && channel) {
+      void channel.track(presence);
+    }
+  }, [currentUserId, liveMode, liveStage, liveModesReady]);
 
   useEffect(() => {
     if (
@@ -2481,6 +2610,17 @@ useEffect(() => {
                       <span>
                         <Sparkles size={13} /> {gameMode.scoringLabel}
                       </span>
+                    </div>
+
+                    <div
+                      className={`mode-live-users ${
+                        modeUserCounts[gameMode.id] > 0 ? 'has-players' : 'is-empty'
+                      }`}
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <span className="mode-live-dot" aria-hidden="true" />
+                      {formatActivePlayers(modeUserCounts[gameMode.id] ?? 0)}
                     </div>
 
                     <button
