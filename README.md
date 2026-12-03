@@ -357,7 +357,15 @@ npm install
 ```env
 VITE_SUPABASE_URL=sua_url_do_supabase
 VITE_SUPABASE_ANON_KEY=sua_chave_publica
+
+# Telemetria AWS CloudWatch RUM (opcional: sem APP_ID/IDENTITY_POOL_ID a telemetria fica desligada)
+VITE_AWS_RUM_APP_ID=72c2cb49-8cd2-481f-9d6c-091e7484cd56
+VITE_AWS_RUM_IDENTITY_POOL_ID=sa-east-1:0d310714-ba61-464f-b1b7-c3d814282c4c
+VITE_AWS_RUM_REGION=sa-east-1
 ```
+
+> [!NOTE]
+> No CI/CD, as variáveis do RUM vêm dos secrets `VITE_AWS_RUM_APP_ID`, `VITE_AWS_RUM_IDENTITY_POOL_ID` e (opcional) `VITE_AWS_RUM_REGION` do GitHub. Sem eles, o build de produção sai com a telemetria desabilitada.
 
 > [!IMPORTANT]
 > Use apenas a chave **pública** do Supabase no frontend. As credenciais do Gemini e do Supabase usadas pelas Edge Functions devem ficar no ambiente seguro do Supabase.
