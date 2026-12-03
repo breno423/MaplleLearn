@@ -1,7 +1,4 @@
-const ASSETS_BASE_URL = (import.meta.env.VITE_ASSETS_BASE_URL || '').replace(/\/$/, '');
-
-
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowLeft,
@@ -42,6 +39,9 @@ import { soundEffects } from './lib/sound';
 import './App.css';
 import FriendsPanel from './components/friends/FriendsPanel';
 import VictoryScreen from './components/match/VictoryScreen';
+import { RiveMaplle, type RiveMaplleProps } from './components/mascot/RiveMaplle';
+
+const ASSETS_BASE_URL = (import.meta.env.VITE_ASSETS_BASE_URL || '').replace(/\/$/, '');
 
 export type GameModeId = 'translation' | 'error_hunt' | 'context_reply';
 
@@ -151,122 +151,8 @@ function renderModeIcon(modeId: GameModeId, size = 18) {
   return <Globe2 size={size} />;
 }
 
-export function Maplle() {
-  return (
-    <svg
-      className="maplle"
-      viewBox="0 0 360 360"
-      role="img"
-      aria-label="Maplle, mascote do Maplle Learn"
-    >
-      <defs>
-        <radialGradient id="orb" cx="34%" cy="24%" r="75%">
-          <stop stopColor="#e7d9ff" />
-          <stop offset=".32" stopColor="#a98be8" />
-          <stop offset=".72" stopColor="#65469d" />
-          <stop offset="1" stopColor="#302044" />
-        </radialGradient>
-        <linearGradient id="coat" x1="0" x2="1" y1="0" y2="1">
-          <stop stopColor="#383044" />
-          <stop offset="1" stopColor="#111019" />
-        </linearGradient>
-        <linearGradient id="hat" x1="0" x2="1" y1="0" y2="1">
-          <stop stopColor="#393044" />
-          <stop offset="1" stopColor="#100d18" />
-        </linearGradient>
-      </defs>
-
-      <g fill="#d8c3ff">
-        <path d="M42 105l5 13 13 5-13 5-5 13-5-13-13-5 13-5z" />
-        <path d="M300 55l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" />
-        <circle cx="300" cy="230" r="4" />
-        <circle cx="64" cy="260" r="3" />
-      </g>
-
-      <path
-        d="M103 235Q67 242 56 213Q48 195 64 185Q79 176 88 196L111 214M258 230Q295 236 306 205Q313 187 297 178Q281 170 273 190L251 211"
-        fill="none"
-        stroke="#17131f"
-        strokeWidth="18"
-        strokeLinecap="round"
-      />
-      <path
-        d="M58 184q-10-8-17 2q-5 8 3 15q9 8 18-1M298 177q10-8 17 2q5 8-3 15q-9 8-18-1"
-        fill="#9c7bd4"
-        stroke="#21172f"
-        strokeWidth="5"
-      />
-      <path
-        d="M111 222Q180 188 249 222L277 316Q180 345 83 316Z"
-        fill="url(#coat)"
-        stroke="#100d18"
-        strokeWidth="5"
-      />
-
-      <path d="M153 215l27 23 27-23 16 100h-86z" fill="#eee8f8" />
-      <path
-        d="M164 233l16 11 16-11-7 22 7 55h-32l7-55z"
-        fill="#b58ce9"
-      />
-      <circle cx="180" cy="246" r="7" fill="#f2c66d" />
-      <circle cx="180" cy="278" r="5" fill="#f2c66d" />
-
-      <circle
-        cx="180"
-        cy="151"
-        r="91"
-        fill="url(#orb)"
-        stroke="#241a35"
-        strokeWidth="7"
-      />
-      <ellipse
-        cx="148"
-        cy="102"
-        rx="25"
-        ry="12"
-        fill="#fff"
-        opacity=".22"
-        transform="rotate(-28 148 102)"
-      />
-      <path
-        d="M143 150q12-13 25 0M193 150q12-13 25 0"
-        fill="none"
-        stroke="#21172f"
-        strokeWidth="6"
-        strokeLinecap="round"
-      />
-      <ellipse cx="154" cy="161" rx="4" ry="6" fill="#21172f" />
-      <ellipse cx="205" cy="161" rx="4" ry="6" fill="#21172f" />
-      <path
-        d="M166 180q14 13 28 0"
-        fill="none"
-        stroke="#21172f"
-        strokeWidth="5"
-        strokeLinecap="round"
-      />
-
-      <path
-        d="M118 73Q180 48 242 73L232 93H128Z"
-        fill="url(#hat)"
-        stroke="#100d18"
-        strokeWidth="5"
-      />
-      <path
-        d="M144 68L151 19Q180 5 209 19L216 68Z"
-        fill="url(#hat)"
-        stroke="#100d18"
-        strokeWidth="5"
-      />
-      <path d="M148 52H212L214 65H146Z" fill="#b58ce9" />
-      <path
-        d="M119 76Q180 61 241 76"
-        fill="none"
-        stroke="#f2c66d"
-        strokeWidth="5"
-      />
-      <circle cx="180" cy="19" r="5" fill="#f2c66d" />
-    </svg>
-  );
+export function Maplle(props: RiveMaplleProps) {
+  return <RiveMaplle {...props} />;
 }
 
 function RoundTimer({
@@ -356,6 +242,19 @@ export default function App() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileNotice, setProfileNotice] = useState('');
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+
+  const profilePreviewUrl = useMemo(
+    () => (profileFile ? URL.createObjectURL(profileFile) : null),
+    [profileFile]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (profilePreviewUrl) {
+        URL.revokeObjectURL(profilePreviewUrl);
+      }
+    };
+  }, [profilePreviewUrl]);
 
   const [roomCode, setRoomCode] = useState('');
   const [activeCode, setActiveCode] = useState('');
@@ -697,17 +596,17 @@ export default function App() {
 
     const providerName = String(
       metadata.full_name ??
-      metadata.name ??
-      metadata.user_name ??
-      metadata.preferred_username ??
-      ''
+        metadata.name ??
+        metadata.user_name ??
+        metadata.preferred_username ??
+        ''
     ).trim();
 
     const providerAvatar = String(
       metadata.avatar_url ??
-      metadata.picture ??
-      metadata.avatar ??
-      ''
+        metadata.picture ??
+        metadata.avatar ??
+        ''
     ).trim();
 
     const { data: existing, error } = await supabase
@@ -773,25 +672,25 @@ export default function App() {
   }
 
   // Registra cada mudança de tela (/modes, /rooms, /lobby, /match, /daily_word)
-useEffect(() => {
-  trackScreenView(screen);
-}, [screen]);
+  useEffect(() => {
+    trackScreenView(screen);
+  }, [screen]);
 
-// Envia o evento customizado game_mode_activity ao entrar em qualquer modo
-useEffect(() => {
-  if (!currentUserId || ['login', 'modes', 'friends', 'profile'].includes(screen)) {
-    return;
-  }
+  // Envia o evento customizado game_mode_activity ao entrar em qualquer modo
+  useEffect(() => {
+    if (!currentUserId || ['login', 'modes', 'friends', 'profile'].includes(screen)) {
+      return;
+    }
 
-  const stage =
-    screen === 'match'
-      ? 'match'
-      : screen === 'lobby'
-        ? 'lobby'
-        : 'selected';
+    const stage =
+      screen === 'match'
+        ? 'match'
+        : screen === 'lobby'
+          ? 'lobby'
+          : 'selected';
 
-  trackModeActivity(selectedGameMode, stage);
-}, [currentUserId, screen, selectedGameMode]);
+    trackModeActivity(selectedGameMode, stage);
+  }, [currentUserId, screen, selectedGameMode]);
 
   useEffect(() => {
     if (
@@ -802,13 +701,13 @@ useEffect(() => {
       return;
     }
 
-    refreshLobby(activeRoomId);
+    void refreshLobby(activeRoomId);
 
-    const interval = setInterval(() => {
-      refreshLobby(activeRoomId);
+    const interval = window.setInterval(() => {
+      void refreshLobby(activeRoomId);
     }, 2000);
 
-    return () => clearInterval(interval);
+    return () => window.clearInterval(interval);
   }, [screen, activeRoomId, currentUserId]);
 
   useEffect(() => {
@@ -1185,7 +1084,7 @@ useEffect(() => {
       setScreen('modes');
     }
 
-    checkSession();
+    void checkSession();
 
     let authTimeout: number | undefined;
 
@@ -1647,6 +1546,7 @@ useEffect(() => {
 
   async function handleSignOut() {
     soundEffects.play('click');
+    setProfileMenuOpen(false);
     const { error } = await supabase.auth.signOut();
     if (error) {
       soundEffects.play('error');
@@ -1795,7 +1695,7 @@ useEffect(() => {
 
     const updatedPlayers = (players || []).map((player: any) => {
       const playerProfile = profiles?.find(
-        (profile) => profile.id === player.user_id
+        (profileItem) => profileItem.id === player.user_id
       );
 
       return {
@@ -2031,7 +1931,7 @@ useEffect(() => {
       <header className="topbar">
         <a
           className="brand"
-          href="#"
+          href="#top"
           onClick={(e) => {
             e.preventDefault();
             if (currentUserId && screen !== 'match') {
@@ -2067,7 +1967,7 @@ useEffect(() => {
                 className="profile-trigger"
                 onClick={() => {
                   soundEffects.play('openProfile');
-                  setProfileMenuOpen(!profileMenuOpen);
+                  setProfileMenuOpen((open) => !open);
                 }}
                 type="button"
               >
@@ -2093,6 +1993,7 @@ useEffect(() => {
                     onClick={() => {
                       soundEffects.play('openProfile');
                       setProfileName(profile.display_name);
+                      setProfileUsername(profile.username);
                       setProfileFile(null);
                       setProfileNotice('');
                       setProfileMenuOpen(false);
@@ -2144,7 +2045,7 @@ useEffect(() => {
               <span>Sua próxima conquista.</span>
             </h1>
             <p className="intro-copy">
-              Entre no FrenchOS e transforme cada aprendizado em um desafio. Pratique,
+              Entre no MaplleLR e transforme cada aprendizado em um desafio. Pratique,
               evolua e descubra até onde você consegue chegar.
             </p>
 
@@ -2170,7 +2071,7 @@ useEffect(() => {
 
             <div className="mascot-wrap">
               <div className="mascot-halo" />
-              <Maplle />
+              <Maplle reaction={notice ? 'miss' : 'idle'} />
               <span className="mascot-caption">
                 Maplle <i>✦</i> seu guia nessa jornada
               </span>
@@ -2179,7 +2080,7 @@ useEffect(() => {
 
           <div className="login-side">
             <div className="login-card">
-              <div className="card-kicker">BEM-VINDO AO FRENCHOS</div>
+              <div className="card-kicker">BEM-VINDO AO MAPPLLR</div>
               <h2>{mode === 'login' ? 'Vamos começar?' : 'Crie sua conta'}</h2>
               <p className="card-subtitle">
                 {mode === 'login'
@@ -2274,7 +2175,7 @@ useEffect(() => {
                     aria-label="Mostrar ou ocultar senha"
                     onClick={() => {
                       soundEffects.play('click');
-                      setShowPassword(!showPassword);
+                      setShowPassword((prev) => !prev);
                     }}
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -2346,6 +2247,7 @@ useEffect(() => {
 
             <div className="bottom-note">
               <span>✦</span> Aprender. Competir. Evoluir.
+              <span className="beyond-note">Feito para quem quer ir além.</span>
             </div>
           </div>
         </section>
@@ -2549,11 +2451,8 @@ useEffect(() => {
             </p>
 
             <div className="profile-avatar-editor">
-              {profileFile ? (
-                <img
-                  src={URL.createObjectURL(profileFile)}
-                  alt="Prévia da nova foto"
-                />
+              {profilePreviewUrl ? (
+                <img src={profilePreviewUrl} alt="Prévia da nova foto" />
               ) : profile.avatar_url ? (
                 <img src={profile.avatar_url} alt="Foto atual" />
               ) : (
@@ -2866,7 +2765,7 @@ useEffect(() => {
                         player?.is_ready ? 'player-ready' : ''
                       }`}
                     >
-                     {!player ? (
+                      {!player ? (
                         <button
                           type="button"
                           className="avatar-circle empty-avatar invitable-avatar"
@@ -3155,7 +3054,7 @@ useEffect(() => {
                   )}
 
                   <div className="match-mascot compact-mascot">
-                    <Maplle />
+                    <Maplle reaction={matchLanguage ? 'win' : 'idle'} />
                   </div>
                 </div>
               ) : (
@@ -3190,7 +3089,7 @@ useEffect(() => {
                       </button>
 
                       <div className="match-mascot compact-mascot">
-                        <Maplle />
+                        <Maplle reaction={roundLoading ? 'win' : 'idle'} />
                       </div>
                     </div>
                   )}
@@ -3458,8 +3357,6 @@ useEffect(() => {
             />
           )}
         </section>
-
-        
       )}
 
       {/* Modal de Convite de Amigos na Sala */}
@@ -3647,7 +3544,6 @@ useEffect(() => {
       {/* Footer */}
       <footer>
         <span>© 2026 Mapple Learn</span>
-        <span>Feito para quem quer ir além.</span>
       </footer>
     </main>
   );
