@@ -232,7 +232,14 @@ export default function App() {
   const [name, setName] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'recovery'>(
+    'login'
+  );
+  const isRecoveryFlowRef = useRef(
+    typeof window !== 'undefined' &&
+      (window.location.hash.includes('type=recovery') ||
+        new URLSearchParams(window.location.search).get('type') === 'recovery')
+  );
   const [screen, setScreen] = useState<
     'login' | 'modes' | 'rooms' | 'lobby' | 'profile' | 'match' | 'friends'
   >('login');
@@ -1171,6 +1178,12 @@ export default function App() {
 
       if (!mounted) return;
 
+      if (isRecoveryFlowRef.current) {
+        setMode('recovery');
+        setScreen('login');
+        return;
+      }
+
       const { data: membership, error: membershipError } = await supabase
         .from('room_members')
         .select('room_id')
@@ -1222,11 +1235,30 @@ export default function App() {
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
 
+      if (event === 'PASSWORD_RECOVERY') {
+        window.clearTimeout(authTimeout);
+        isRecoveryFlowRef.current = true;
+        if (session?.user) {
+          setCurrentUserId(session.user.id);
+          void loadUserProfile(session.user);
+        }
+        setPassword('');
+        setConfirmPassword('');
+        setNotice('');
+        setMode('recovery');
+        setScreen('login');
+        return;
+      }
+
       if (event === 'SIGNED_IN' && session?.user) {
+        if (isRecoveryFlowRef.current) {
+          return;
+        }
+
         window.clearTimeout(authTimeout);
 
         authTimeout = window.setTimeout(() => {
-          if (!mounted) return;
+          if (!mounted || isRecoveryFlowRef.current) return;
 
           const user = session.user;
           setCurrentUserId(user.id);
@@ -1239,6 +1271,7 @@ export default function App() {
 
       if (event === 'SIGNED_OUT') {
         window.clearTimeout(authTimeout);
+        isRecoveryFlowRef.current = false;
 
         setCurrentUserId('');
         setActiveRoomId('');
@@ -1299,6 +1332,94 @@ export default function App() {
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setNotice('');
+
+    if (mode === 'forgot') {
+      const normalizedEmail = email.trim().toLowerCase();
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+        soundEffects.play('error');
+        setNotice('Digite um e-mail válido para continuar.');
+        return;
+      }
+
+      soundEffects.play('click');
+      setLoading(true);
+
+      try {
+        const { error } = await supabase.auth.resetPasswordForEmail(
+          normalizedEmail,
+          {
+            redirectTo: window.location.origin,
+          }
+        );
+
+        if (error) throw error;
+
+        soundEffects.play('success');
+        setNotice(
+          'Enviamos um link de recuperação para o seu e-mail! Verifique sua caixa de entrada e a pasta de spam.'
+        );
+      } catch (error) {
+        soundEffects.play('error');
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível enviar o e-mail de recuperação.';
+        setNotice(message);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    if (mode === 'recovery') {
+      if (password.length < 6) {
+        soundEffects.play('error');
+        setNotice('Sua nova senha precisa ter pelo menos 6 caracteres.');
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        soundEffects.play('error');
+        setNotice('As senhas não coincidem.');
+        return;
+      }
+
+      soundEffects.play('click');
+      setLoading(true);
+
+      try {
+        const { data, error } = await supabase.auth.updateUser({ password });
+
+        if (error) throw error;
+
+        isRecoveryFlowRef.current = false;
+        window.history.replaceState(null, '', window.location.pathname);
+
+        if (data.user) {
+          setCurrentUserId(data.user.id);
+          void loadUserProfile(data.user);
+        }
+
+        soundEffects.play('success');
+        setPassword('');
+        setConfirmPassword('');
+        setMode('login');
+        setModesReturnScreen(null);
+        setScreen('modes');
+        setNotice('');
+      } catch (error) {
+        soundEffects.play('error');
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Não foi possível atualizar sua senha.';
+        setNotice(message);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
 
     const normalizedEmail = email.trim().toLowerCase();
 
@@ -2063,7 +2184,7 @@ export default function App() {
           href="#top"
           onClick={(e) => {
             e.preventDefault();
-            if (currentUserId && screen !== 'match') {
+            if (currentUserId && screen !== 'match' && mode !== 'recovery') {
               soundEffects.play('click');
               setModesReturnScreen(null);
               setNotice('');
@@ -2210,39 +2331,55 @@ export default function App() {
           <div className="login-side">
             <div className="login-card">
               <div className="card-kicker">BEM-VINDO AO MAPPLLR</div>
-              <h2>{mode === 'login' ? 'Vamos começar?' : 'Crie sua conta'}</h2>
+              <h2>
+                {mode === 'login'
+                  ? 'Vamos começar?'
+                  : mode === 'signup'
+                    ? 'Crie sua conta'
+                    : mode === 'forgot'
+                      ? 'Recuperar senha'
+                      : 'Definir nova senha'}
+              </h2>
               <p className="card-subtitle">
                 {mode === 'login'
                   ? 'Entre na sua conta e continue de onde parou.'
-                  : 'Dê o primeiro passo na sua jornada.'}
+                  : mode === 'signup'
+                    ? 'Dê o primeiro passo na sua jornada.'
+                    : mode === 'forgot'
+                      ? 'Digite seu e-mail para receber o link de redefinição.'
+                      : 'Escolha uma nova senha para acessar sua conta.'}
               </p>
 
-              <div className="social-buttons">
-                <button
-                  className="google-button"
-                  type="button"
-                  onClick={() => handleOAuthLogin('google')}
-                  disabled={loading}
-                >
-                  <b className="google-g">G</b>
-                  <span>Google</span>
-                </button>
+              {(mode === 'login' || mode === 'signup') && (
+                <>
+                  <div className="social-buttons">
+                    <button
+                      className="google-button"
+                      type="button"
+                      onClick={() => handleOAuthLogin('google')}
+                      disabled={loading}
+                    >
+                      <b className="google-g">G</b>
+                      <span>Google</span>
+                    </button>
 
-                <button
-                  className="google-button github-button"
-                  type="button"
-                  onClick={() => handleOAuthLogin('github')}
-                  disabled={loading}
-                >
-                  <Github size={17} />
-                  <span>GitHub</span>
-                </button>
-              </div>
-              <div className="separator">
-                <span />
-                ou entre com seu e-mail
-                <span />
-              </div>
+                    <button
+                      className="google-button github-button"
+                      type="button"
+                      onClick={() => handleOAuthLogin('github')}
+                      disabled={loading}
+                    >
+                      <Github size={17} />
+                      <span>GitHub</span>
+                    </button>
+                  </div>
+                  <div className="separator">
+                    <span />
+                    ou entre com seu e-mail
+                    <span />
+                  </div>
+                </>
+              )}
 
               <form onSubmit={submit}>
                 {mode === 'signup' && (
@@ -2261,59 +2398,77 @@ export default function App() {
                     </div>
                   </>
                 )}
-                <label htmlFor="email">E-mail</label>
-                <div className="input-wrap">
-                  <Mail size={18} />
-                  <input
-                    id="email"
-                    type="email"
-                    placeholder="voce@exemplo.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
 
-                <div className="password-label">
-                  <label htmlFor="password">Senha</label>
-                  <button
-                    type="button"
-                    className="forgot"
-                    onClick={() => {
-                      soundEffects.play('click');
-                      setNotice(
-                        'A recuperação de senha será adicionada junto ao backend.'
-                      );
-                    }}
-                  >
-                    Esqueceu a senha?
-                  </button>
-                </div>
-
-                <div className="input-wrap">
-                  <LockKeyhole size={18} />
-                  <input
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="Pelo menos 6 caracteres"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                  <button
-                    className="eye-button"
-                    type="button"
-                    aria-label="Mostrar ou ocultar senha"
-                    onClick={() => {
-                      soundEffects.play('click');
-                      setShowPassword((prev) => !prev);
-                    }}
-                  >
-                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                </div>
-
-                {mode === 'signup' && (
+                {mode !== 'recovery' && (
                   <>
-                    <label htmlFor="confirm-password">Confirmar senha</label>
+                    <label htmlFor="email">E-mail</label>
+                    <div className="input-wrap">
+                      <Mail size={18} />
+                      <input
+                        id="email"
+                        type="email"
+                        placeholder="voce@exemplo.com"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
+                    </div>
+                  </>
+                )}
+
+                {mode !== 'forgot' && (
+                  <>
+                    <div className="password-label">
+                      <label htmlFor="password">
+                        {mode === 'recovery' ? 'Nova senha' : 'Senha'}
+                      </label>
+                      {mode === 'login' && (
+                        <button
+                          type="button"
+                          className="forgot"
+                          onClick={() => {
+                            soundEffects.play('click');
+                            setMode('forgot');
+                            setNotice('');
+                            setPassword('');
+                            setConfirmPassword('');
+                          }}
+                        >
+                          Esqueceu a senha?
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="input-wrap">
+                      <LockKeyhole size={18} />
+                      <input
+                        id="password"
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="Pelo menos 6 caracteres"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                      />
+                      <button
+                        className="eye-button"
+                        type="button"
+                        aria-label="Mostrar ou ocultar senha"
+                        onClick={() => {
+                          soundEffects.play('click');
+                          setShowPassword((prev) => !prev);
+                        }}
+                      >
+                        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {(mode === 'signup' || mode === 'recovery') && (
+                  <>
+                    <label htmlFor="confirm-password">
+                      {mode === 'recovery'
+                        ? 'Confirmar nova senha'
+                        : 'Confirmar senha'}
+                    </label>
                     <div className="input-wrap">
                       <LockKeyhole size={18} />
                       <input
@@ -2337,7 +2492,11 @@ export default function App() {
                     ? 'Aguarde...'
                     : mode === 'login'
                       ? 'Entrar na minha conta'
-                      : 'Criar minha conta'}
+                      : mode === 'signup'
+                        ? 'Criar minha conta'
+                        : mode === 'forgot'
+                          ? 'Enviar link de recuperação'
+                          : 'Salvar nova senha'}
                   {!loading && <ArrowRight size={18} />}
                 </button>
               </form>
@@ -2349,22 +2508,43 @@ export default function App() {
               )}
 
               <p className="switch-mode">
-                {mode === 'login'
-                  ? 'Ainda não tem uma conta?'
-                  : 'Já tem uma conta?'}{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEffects.play('click');
-                    setMode(mode === 'login' ? 'signup' : 'login');
-                    setNotice('');
-                    setName('');
-                    setConfirmPassword('');
-                    setPassword('');
-                  }}
-                >
-                  {mode === 'login' ? 'Criar conta' : 'Fazer login'}
-                </button>
+                {mode === 'forgot' || mode === 'recovery' ? (
+                  <>
+                    Lembrou sua senha?{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEffects.play('click');
+                        isRecoveryFlowRef.current = false;
+                        setMode('login');
+                        setNotice('');
+                        setPassword('');
+                        setConfirmPassword('');
+                      }}
+                    >
+                      Voltar para o login
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {mode === 'login'
+                      ? 'Ainda não tem uma conta?'
+                      : 'Já tem uma conta?'}{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEffects.play('click');
+                        setMode(mode === 'login' ? 'signup' : 'login');
+                        setNotice('');
+                        setName('');
+                        setConfirmPassword('');
+                        setPassword('');
+                      }}
+                    >
+                      {mode === 'login' ? 'Criar conta' : 'Fazer login'}
+                    </button>
+                  </>
+                )}
               </p>
 
               <p className="terms">
